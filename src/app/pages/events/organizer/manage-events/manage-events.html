@@ -91,6 +91,7 @@
 
   <!-- ═════════ Toolbar ═════════ -->
   <div
+    id="events-top"
     class="mb-6 flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3 sm:p-4 lg:flex-row lg:items-center lg:justify-between"
   >
     <div class="relative w-full lg:w-72">
@@ -123,7 +124,7 @@
         <label for="statusSelect" class="sr-only">Filter by status</label>
         <select
           id="statusSelect"
-          (change)="statusFilter.set($any($event.target).value)"
+          (change)="setStatus($any($event.target).value)"
           class="w-full rounded-full border border-gray-300 bg-white px-4 py-2 text-sm text-ink focus:outline-2 focus:outline-brand"
         >
           @for (option of statusOptions; track option.id) {
@@ -146,7 +147,7 @@
         @for (option of statusOptions; track option.id) {
           <button
             type="button"
-            (click)="statusFilter.set(option.id)"
+            (click)="setStatus(option.id)"
             [attr.aria-pressed]="statusFilter() === option.id"
             class="rounded-full border px-3.5 py-1.5 text-sm transition-colors cursor-pointer"
             [ngClass]="
@@ -240,7 +241,7 @@
   } @else {
     <!-- ═════════ Mobile: card list ═════════ -->
     <ul class="space-y-3 md:hidden">
-      @for (event of visibleEvents(); track event.uuid) {
+      @for (event of pagedEvents(); track event.uuid) {
         <li class="rounded-2xl border border-gray-200 bg-white p-3">
           <div class="flex gap-3">
             <!-- Cover -->
@@ -342,7 +343,7 @@
         </thead>
 
         <tbody>
-          @for (event of visibleEvents(); track event.uuid) {
+          @for (event of pagedEvents(); track event.uuid) {
             <tr
               class="border-t border-gray-100 transition-colors hover:bg-gray-50"
             >
@@ -441,5 +442,77 @@
         </tbody>
       </table>
     </div>
+
+    <!-- ═════════ Pagination ═════════ -->
+    @if (visibleEvents().length > pageSize) {
+      <nav
+        class="mt-5 flex flex-col items-center gap-3 sm:flex-row sm:justify-between"
+        aria-label="Events pagination"
+      >
+        <p class="text-sm text-gray-500" aria-live="polite">
+          Showing
+          <span class="font-semibold text-ink"
+            >{{ rangeStart() }}–{{ rangeEnd() }}</span
+          >
+          of
+          <span class="font-semibold text-ink">{{
+            visibleEvents().length
+          }}</span>
+        </p>
+
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            (click)="prevPage()"
+            [disabled]="currentPage() === 0"
+            aria-label="Previous page"
+            class="flex h-9 w-9 items-center justify-center rounded-full border border-gray-300 bg-white text-ink transition-colors hover:border-brand-dark hover:text-brand-dark cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-gray-300 disabled:hover:text-ink"
+          >
+            <i class="fas fa-chevron-left text-xs" aria-hidden="true"></i>
+          </button>
+
+          <!-- Page numbers (sm and up) -->
+          <ul class="hidden items-center gap-1.5 sm:flex">
+            @for (item of pageItems(); track $index) {
+              <li>
+                @if (item === null) {
+                  <span class="px-1 text-gray-400" aria-hidden="true">…</span>
+                } @else {
+                  <button
+                    type="button"
+                    (click)="goToPage(item)"
+                    [attr.aria-current]="item === currentPage() ? 'page' : null"
+                    [attr.aria-label]="'Page ' + (item + 1)"
+                    class="h-9 min-w-9 rounded-full px-3 text-sm font-semibold tabular-nums transition-colors cursor-pointer"
+                    [ngClass]="
+                      item === currentPage()
+                        ? 'bg-brand text-white'
+                        : 'border border-gray-300 bg-white text-ink hover:border-brand-dark hover:text-brand-dark'
+                    "
+                  >
+                    {{ item + 1 }}
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+
+          <!-- Compact label (phones) -->
+          <span class="px-2 text-sm text-gray-500 sm:hidden">
+            Page {{ currentPage() + 1 }} of {{ totalPages() }}
+          </span>
+
+          <button
+            type="button"
+            (click)="nextPage()"
+            [disabled]="currentPage() >= totalPages() - 1"
+            aria-label="Next page"
+            class="flex h-9 w-9 items-center justify-center rounded-full border border-gray-300 bg-white text-ink transition-colors hover:border-brand-dark hover:text-brand-dark cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-gray-300 disabled:hover:text-ink"
+          >
+            <i class="fas fa-chevron-right text-xs" aria-hidden="true"></i>
+          </button>
+        </div>
+      </nav>
+    }
   }
 </section>

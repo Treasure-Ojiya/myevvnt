@@ -15,6 +15,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { filter } from 'rxjs/operators';
 import { AuthService } from '../../../core/services/auth-service/auth-service';
+import { UserService } from '../../../core/services/user-service/user-service';
 import { SearchBar } from '../search-bar/search-bar';
 
 @Component({
@@ -33,8 +34,10 @@ export class Navbar implements OnInit {
   showNavbar = true;
   createMenuOpen = false;
   searchOpen = false;
+  firstName = ''; // shown on the account button when signed in
 
   private authService = inject(AuthService);
+  private userService = inject(UserService);
   private router = inject(Router);
   private activatedRoute = inject(ActivatedRoute);
   private host = inject(ElementRef<HTMLElement>);
@@ -42,6 +45,13 @@ export class Navbar implements OnInit {
   ngOnInit(): void {
     this.authService.isLoggedIn$.subscribe((loggedIn) => {
       this.isLoggedIn = loggedIn;
+
+      if (loggedIn) {
+        this.loadFirstName();
+      } else {
+        this.firstName = ''; // signed out: forget the name and close the menu
+        this.showDropdown = false;
+      }
     });
 
     // Set the correct state immediately on page load.
@@ -56,6 +66,22 @@ export class Navbar implements OnInit {
       .subscribe(() => {
         this.updateRouteState();
       });
+  }
+
+  // Same source the organizer layout uses for its welcome text.
+  private loadFirstName(): void {
+    if (this.firstName) {
+      return;
+    }
+
+    this.userService.getUser().subscribe({
+      next: (user) => (this.firstName = user.first_name),
+      error: (error) => console.error('Error fetching user details:', error),
+    });
+  }
+
+  get initial(): string {
+    return this.firstName ? this.firstName.charAt(0).toUpperCase() : '';
   }
 
   private updateRouteState(): void {

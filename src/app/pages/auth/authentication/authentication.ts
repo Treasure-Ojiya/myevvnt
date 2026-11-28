@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ReactiveFormsModule, Validators, FormBuilder } from '@angular/forms';
 
 import { AuthService } from '../../../core/services/auth-service/auth-service';
@@ -29,6 +29,7 @@ export class Authentication {
   private toastService = inject(ToastService);
   private formBuilder = inject(FormBuilder);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
 
   loginForm = this.formBuilder.group({
     email: ['', [Validators.required, Validators.email]],
@@ -62,6 +63,11 @@ export class Authentication {
     this.registerForm.controls.account_type.valueChanges.subscribe((type) =>
       this.syncOrganizationValidator(type),
     );
+
+    // The navbar's "Create account" link opens this page with ?mode=register.
+    if (this.route.snapshot.queryParamMap.get('mode') === 'register') {
+      this.showRegisterForm();
+    }
   }
 
   get accountType(): AccountType {

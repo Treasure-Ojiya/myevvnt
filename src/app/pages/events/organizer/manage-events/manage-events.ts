@@ -15,6 +15,8 @@ import {
 
 type StatusFilter = '' | 'draft' | 'published' | 'completed' | 'cancelled';
 
+const PAGE_SIZE = 10;
+
 // One ticket type inside the edit panel, with its own small form.
 
 @Component({
@@ -40,6 +42,10 @@ export class ManageEvents {
   // parameters, so search and the status chips filter the list here.
   query = signal('');
   statusFilter = signal<StatusFilter>('');
+
+  // Pagination (the list is filtered and sorted in the browser, so it pages here too).
+  readonly pageSize = PAGE_SIZE;
+  page = signal(0);
 
   publishingId = signal<string | null>(null);
   deletingId = signal<string | null>(null);
@@ -68,6 +74,55 @@ export class ManageEvents {
           e.location.toLowerCase().includes(term),
       )
       .sort((a, b) => b.event_date.localeCompare(a.event_date));
+  });
+
+  totalPages = computed(() =>
+    Math.max(1, Math.ceil(this.visibleEvents().length / PAGE_SIZE)),
+  );
+
+  // Clamped, so deleting the last event on the last page lands on the page before it.
+  currentPage = computed(() => Math.min(this.page(), this.totalPages() - 1));
+
+  pagedEvents = computed(() => {
+    const start = this.currentPage() * PAGE_SIZE;
+    return this.visibleEvents().slice(start, start + PAGE_SIZE);
+  });
+
+  rangeStart = computed(() =>
+    this.visibleEvents().length === 0 ? 0 : this.currentPage() * PAGE_SIZE + 1,
+  );
+
+  rangeEnd = computed(() =>
+    Math.min((this.currentPage() + 1) * PAGE_SIZE, this.visibleEvents().length),
+  );
+
+  // Page buttons: first, last and the ones around the current page. null is an ellipsis.
+  pageItems = computed<(number | null)[]>(() => {
+    const total = this.totalPages();
+    const current = this.currentPage();
+
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i);
+    }
+
+    let start = Math.max(1, current - 1);
+    let end = Math.min(total - 2, current + 1);
+
+    if (current < 3) {
+      start = 1;
+      end = 3;
+    } else if (current > total - 4) {
+      start = total - 4;
+      end = total - 2;
+    }
+
+    const items: (number | null)[] = [0];
+    if (start > 1) items.push(null);
+    for (let i = start; i <= end; i++) items.push(i);
+    if (end < total - 2) items.push(null);
+    items.push(total - 1);
+
+    return items;
   });
 
   // =========================
@@ -105,6 +160,32 @@ export class ManageEvents {
 
   onQuery(event: Event): void {
     this.query.set((event.target as HTMLInputElement).value);
+    this.page.set(0);
+  }
+
+  setStatus(id: StatusFilter): void {
+    this.statusFilter.set(id);
+    this.page.set(0);
+  }
+
+  goToPage(index: number): void {
+    this.page.set(Math.min(Math.max(0, index), this.totalPages() - 1));
+    this.scrollToTop();
+  }
+
+  prevPage(): void {
+    this.goToPage(this.currentPage() - 1);
+  }
+
+  nextPage(): void {
+    this.goToPage(this.currentPage() + 1);
+  }
+
+  // Bring the top of the list back into view after changing page.
+  private scrollToTop(): void {
+    document
+      .getElementById('events-top')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   // View and Edit open the event's own page (the page reads ?tab= to pick a tab).

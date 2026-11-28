@@ -125,54 +125,97 @@
         }
       </div>
 
-      <!-- Profile: Desktop and Mobile -->
-      <div
-        class="relative rounded-lg p-1.5 transition-all duration-500"
-        [ngClass]="{
-          'bg-white/35 backdrop-blur-sm': isHomePage && !scrolled,
-        }"
-      >
-        <button
-          type="button"
-          aria-label="Open profile menu"
-          [attr.aria-expanded]="showDropdown"
-          (click)="toggleDropdown($event)"
-          class="flex items-center justify-center cursor-pointer"
-        >
-          <img src="assets/icons/user.svg" alt="" class="w-7 h-auto" />
-        </button>
-
-        @if (showDropdown) {
-          <div
-            class="absolute right-0 mt-2 w-44 bg-white rounded-lg shadow-lg py-2 z-50 text-ink"
-            (click)="$event.stopPropagation()"
+      @if (isLoggedIn) {
+        <!-- Signed in: the first name opens the account menu -->
+        <div class="relative">
+          <button
+            type="button"
+            aria-haspopup="menu"
+            [attr.aria-expanded]="showDropdown"
+            [attr.aria-label]="'Account menu for ' + (firstName || 'you')"
+            (click)="toggleDropdown($event)"
+            class="flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-white transition-all duration-500 cursor-pointer hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent"
+            [ngClass]="{
+              'bg-white/35 backdrop-blur-sm': isHomePage && !scrolled,
+              'bg-white/15': showDropdown,
+            }"
           >
-            @if (!isLoggedIn) {
+            <span
+              class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-bold text-ink"
+              aria-hidden="true"
+              >{{ initial || "A" }}</span
+            >
+            <span class="max-w-24 truncate text-sm font-semibold sm:max-w-36">{{
+              firstName || "Account"
+            }}</span>
+            <i
+              class="fas fa-chevron-down text-[10px] transition-transform duration-300"
+              [ngClass]="{ 'rotate-180': showDropdown }"
+              aria-hidden="true"
+            ></i>
+          </button>
+
+          @if (showDropdown) {
+            <div
+              role="menu"
+              class="absolute right-0 z-50 mt-2 w-52 overflow-hidden rounded-xl bg-white py-1 text-ink shadow-lg"
+              (click)="$event.stopPropagation()"
+            >
+              <div class="border-b border-gray-100 px-4 py-3">
+                <p class="text-xs text-gray-500">Signed in as</p>
+                <p class="truncate text-sm font-semibold">
+                  {{ firstName || "Account" }}
+                </p>
+              </div>
+
               <a
-                (click)="goToAuth(); closeDropdown()"
-                class="block px-4 py-2 hover:bg-brand-soft cursor-pointer"
-              >
-                Login / Register
-              </a>
-            } @else {
-              <a
+                role="menuitem"
                 routerLink="/profile"
                 (click)="closeDropdown()"
-                class="block px-4 py-2 hover:bg-brand-soft cursor-pointer"
+                class="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-brand-soft cursor-pointer"
               >
+                <i class="fas fa-user w-4 text-center text-brand" aria-hidden="true"></i>
                 Profile
               </a>
 
               <button
+                role="menuitem"
+                type="button"
                 (click)="logout(); closeDropdown()"
-                class="block w-full text-left px-4 py-2 hover:bg-brand-soft cursor-pointer"
+                class="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-brand-soft cursor-pointer"
               >
+                <i class="fas fa-sign-out-alt w-4 text-center text-gray-500" aria-hidden="true"></i>
                 Logout
               </button>
-            }
-          </div>
-        }
-      </div>
+            </div>
+          }
+        </div>
+      } @else {
+        <!-- Signed out: sign in and create account -->
+        <div
+          class="flex items-center gap-1 rounded-full p-1 transition-all duration-500"
+          [ngClass]="{
+            'bg-white/35 backdrop-blur-sm': isHomePage && !scrolled,
+          }"
+        >
+          <a
+            routerLink="/auth/authentication"
+            (click)="closeMenu()"
+            class="whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-white/10 sm:px-3.5 sm:text-sm"
+          >
+            Sign in
+          </a>
+
+          <a
+            routerLink="/auth/authentication"
+            [queryParams]="{ mode: 'register' }"
+            (click)="closeMenu()"
+            class="whitespace-nowrap rounded-full bg-accent px-3 py-1.5 text-[13px] font-semibold text-ink transition-all hover:brightness-95 sm:px-4 sm:text-sm"
+          >
+            Create account
+          </a>
+        </div>
+      }
     </div>
   </div>
 </div>
