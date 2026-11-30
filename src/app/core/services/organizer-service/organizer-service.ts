@@ -22,6 +22,8 @@ import {
   UpdatePasswordRequest,
   UpdateBankDetailsRequest,
   UpdateBankDetailsResponse,
+  OrganizerDashboardSummary,
+  OrganizerOrderDetails,
 } from '../../../app-model/model';
 
 @Injectable({
@@ -31,6 +33,10 @@ export class OrganizerService {
   private baseUrl = environment.BASE_URL;
 
   constructor(private http: HttpClient) {}
+
+  getDashboardSummary():Observable<OrganizerDashboardSummary>{
+return this.http.get<OrganizerDashboardSummary>(`${this.baseUrl}/organizer/summary`)
+  }
 
   createEvent(
     eventData: CreateEventModel,
@@ -121,6 +127,10 @@ export class OrganizerService {
       `${this.baseUrl}/categories/`,
       newCategory,
     );
+  }
+
+  getOrganizerOrder():Observable<OrganizerOrderDetails[]>{
+    return this.http.get<OrganizerOrderDetails[]>(`${this.baseUrl}/organizer/orders`)
   }
 
   // 1. Fetch the list for the table

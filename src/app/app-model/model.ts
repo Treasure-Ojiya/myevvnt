@@ -308,6 +308,13 @@ export interface PayBookingModel {
 /////////////////////////////////////////////
 // Organizer Admin Models/Tools. Organizer-Service handles...
 ///To create an event, the organizer must provide the following information.
+export interface OrganizerDashboardSummary {
+  total_revenue: number;
+  available_balance: number;
+  pending: number;
+  total_events: number;
+}
+
 export interface CreateEventModel {
   title: string;
   host_name: string;
@@ -423,6 +430,17 @@ export interface FeaturePaymentResponse {
   authorization_url: string;
   reference: string;
   amount: number;
+}
+
+export interface OrganizerOrderDetails {
+  order_id: string;
+  event: string;
+  buyer: string;
+  tickets: number;
+  total: number;
+  type: string;
+  status: string;
+  date: string;
 }
 
 // Used in to read(GET) orders for organizers(events/{event_id}/orders)

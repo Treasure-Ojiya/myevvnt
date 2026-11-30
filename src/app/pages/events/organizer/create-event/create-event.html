@@ -1,6 +1,5 @@
 <section class="px-4 py-6 sm:px-6 lg:px-8">
   <div class="mx-auto max-w-6xl">
-    <!-- ═════════ Page header ═════════ -->
     <header class="mb-8">
       <h1 class="text-2xl font-bold text-ink md:text-3xl">Create Event</h1>
       <p class="mt-1 text-sm text-ink/70">
@@ -13,9 +12,7 @@
       (ngSubmit)="onSubmit(false)"
       class="grid items-start gap-6 lg:grid-cols-3"
     >
-      <!-- ═════════ Main column ═════════ -->
       <div class="space-y-6 lg:col-span-2">
-        <!-- Basics -->
         <div
           class="rounded-2xl border border-ink/10 bg-white p-5 shadow-sm sm:p-7"
         >
@@ -805,7 +802,7 @@
               }
             </button>
 
-            <button
+            <!-- <button
               type="button"
               (click)="onSubmit(false)"
               [disabled]="isSubmitting"
@@ -816,7 +813,7 @@
               } @else {
                 Save draft
               }
-            </button>
+            </button> -->
           </div>
         </div>
       </aside>
