@@ -106,9 +106,8 @@
       pagination="true"
     >
       @for (event of events(); track event.uuid) {
-        <swiper-slide>
-          <div
-            class="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300"
+<swiper-slide class="h-auto">           <div
+  class="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 h-full flex flex-col"
           >
             <!-- Image -->
             <div class="relative overflow-hidden">
@@ -134,8 +133,7 @@
               }
             </div>
 
-            <!-- Details -->
-            <div class="p-5">
+<div class="p-5 flex-1 flex flex-col">   
               <h3 class="text-lg font-bold text-ink line-clamp-1">
                 {{ event.title }}
               </h3>
@@ -149,14 +147,14 @@
               </div>
               <div>
                 @if (priceFor(event) !== null) {
-                  <span class="text-sm font-semibold text-ink">
+                  <span class="text-sm font-semibold text-success-dark">
                     From {{ formatPrice(priceFor(event)!) }}
                   </span>
                 }
               </div>
               <a
                 [routerLink]="['/events', event.uuid]"
-                class="mt-4 block w-full text-center py-2.5 rounded-xl bg-brand text-white font-semibold hover:bg-brand-dark transition-all duration-300"
+               class="mt-auto block w-full text-center py-2.5 rounded-xl bg-brand text-white font-semibold hover:bg-brand-dark transition-all duration-300"
               >
                 View Event
               </a>
