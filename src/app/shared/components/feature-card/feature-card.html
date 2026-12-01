@@ -144,18 +144,16 @@
                 <span class="line-clamp-1">{{ event.location }}</span>
                 <span aria-hidden="true">·</span>
                 <span class="shrink-0">
-                  {{ event.event_date | date: "MMM d, y" }} </span
-                >·<span class="text-sm font-semibold text-ink">
-                  @if (event.event_type === "free") {
-                    Free entry
-                  } @else if (priceFor(event) !== null) {
-                    From {{ formatPrice(priceFor(event)!) }}
-                  } @else {
-                    Paid event
-                  }
+                  {{ event.event_date | date: "MMM d, y" }}
                 </span>
               </div>
-
+              <div>
+                @if (priceFor(event) !== null) {
+                  <span class="text-sm font-semibold text-ink">
+                    From {{ formatPrice(priceFor(event)!) }}
+                  </span>
+                }
+              </div>
               <a
                 [routerLink]="['/events', event.uuid]"
                 class="mt-4 block w-full text-center py-2.5 rounded-xl bg-brand text-white font-semibold hover:bg-brand-dark transition-all duration-300"

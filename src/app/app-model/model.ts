@@ -74,7 +74,9 @@ export interface UserModel {
   account_type: string;
   organization: string | null;
   bank_name: string;
+  bank_code: string;
   bank_account_number: string;
+  bank_account_name: string;
   created_at: string;
 }
 
@@ -90,9 +92,30 @@ export interface UpdatePasswordRequest {
   new_password: string;
 }
 
+// Body for the bank details update: the bank's code, not its name.
 export interface UpdateBankDetailsRequest {
-  bank_name: string;
+  bank_code: string;
   bank_account_number: string;
+}
+
+// One bank in the dropdown: show the name, submit the code.
+export interface BankItem {
+  name: string;
+  code: string;
+}
+
+// Body for the "resolve account" check (saves nothing).
+export interface ResolveBankRequest {
+  bank_code: string;
+  bank_account_number: string;
+}
+
+// The account holder's name, for the user to confirm.
+export interface ResolveBankResponse {
+  bank_name: string;
+  bank_code: string;
+  bank_account_number: string;
+  bank_account_name: string;
 }
 
 export interface UpdateBankDetailsResponse {
@@ -104,7 +127,9 @@ export interface UpdateBankDetailsResponse {
   account_type: string;
   organization: string | null;
   bank_name: string;
+  bank_code: string;
   bank_account_number: string;
+  bank_account_name: string;
   created_at: string;
 }
 

@@ -328,28 +328,73 @@
               ></i>
               <p>
                 Ticket payments are split automatically at checkout, so there is
-                nothing to request. Just make sure these details are correct.
+                nothing to request. We check the account name with your bank
+                before saving, so you can confirm it is yours.
               </p>
             </div>
+
+            <!-- Account currently on file -->
+            @if (user.bank_account_number) {
+              <div
+                class="mb-5 flex items-center gap-3 rounded-xl border border-ink/10 bg-ink/5 px-4 py-3"
+              >
+                <span
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand"
+                  aria-hidden="true"
+                >
+                  <i class="fas fa-university text-sm"></i>
+                </span>
+                <div class="min-w-0">
+                  <p class="text-xs text-ink/70">Account on file</p>
+                  <p class="truncate text-sm font-semibold text-ink">
+                    {{ user.bank_account_name || "Account name not available" }}
+                  </p>
+                  <p class="truncate text-xs text-ink/70">
+                    {{ user.bank_name }} · ••••{{
+                      last4(user.bank_account_number)
+                    }}
+                  </p>
+                </div>
+              </div>
+            }
 
             <div class="grid gap-5 md:grid-cols-2">
               <div>
                 <label
-                  for="bank_name"
+                  for="bank_code"
                   class="mb-1.5 block text-sm font-semibold text-ink"
-                  >Bank name</label
+                  >Bank</label
                 >
-                <input
-                  id="bank_name"
-                  formControlName="bank_name"
-                  type="text"
-                  placeholder="e.g. GTBank"
-                  class="w-full rounded-xl border border-ink/20 bg-white px-4 py-2.5 text-sm text-ink placeholder:text-ink/40 focus:outline-2 focus:outline-brand"
-                  [class.border-danger]="isInvalid('bank', 'bank_name')"
-                />
-                @if (isInvalid("bank", "bank_name")) {
+                <select
+                  id="bank_code"
+                  formControlName="bank_code"
+                  class="w-full rounded-xl border border-ink/20 bg-white px-4 py-2.5 text-sm text-ink focus:outline-2 focus:outline-brand"
+                  [class.border-danger]="isInvalid('bank', 'bank_code')"
+                >
+                  <option value="" disabled>
+                    {{
+                      banksLoading() ? "Loading banks..." : "Select your bank"
+                    }}
+                  </option>
+                  @for (bank of banks(); track bank.code) {
+                    <option [value]="bank.code">{{ bank.name }}</option>
+                  }
+                </select>
+
+                @if (banksError()) {
                   <p class="mt-1.5 text-sm text-danger-dark">
-                    Bank name is required.
+                    {{ banksError() }}
+                    <button
+                      type="button"
+                      (click)="loadBanks()"
+                      class="font-semibold underline-offset-4 hover:underline cursor-pointer"
+                    >
+                      Try again
+                    </button>
+                  </p>
+                } @else if (isInvalid("bank", "bank_code")) {
+                  <p class="mt-1.5 text-sm text-danger-dark">
+                    Choose your bank.
                   </p>
                 }
               </div>
@@ -378,7 +423,48 @@
                     Enter a 10-digit account number.
                   </p>
                 } @else {
-                  <p class="mt-1.5 text-xs text-ink/70">10 digits.</p>
+                  <p class="mt-1.5 text-xs text-ink/70">
+                    10 digits. We will look up the account name for you.
+                  </p>
+                }
+              </div>
+
+              <!-- Account name check -->
+              <div class="md:col-span-2" aria-live="polite">
+                @if (isResolving()) {
+                  <p class="flex items-center gap-2 text-sm text-ink/70">
+                    <span
+                      class="h-4 w-4 animate-spin rounded-full border-2 border-ink/20 border-t-brand"
+                    ></span>
+                    Verifying account...
+                  </p>
+                } @else if (resolveError()) {
+                  <p
+                    class="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger-dark"
+                    role="alert"
+                  >
+                    {{ resolveError() }}
+                  </p>
+                } @else if (resolved(); as r) {
+                  <div
+                    class="flex items-start gap-3 rounded-xl border border-success/30 bg-success/10 px-4 py-3"
+                    role="status"
+                  >
+                    <i
+                      class="fas fa-check-circle mt-0.5 text-success-dark"
+                      aria-hidden="true"
+                    ></i>
+                    <div class="min-w-0">
+                      <p class="text-xs text-success-dark">Account name</p>
+                      <p class="wrap-break-word text-sm font-bold text-ink">
+                        {{ r.bank_account_name }}
+                      </p>
+                      <p class="mt-0.5 text-xs text-ink/70">
+                        {{ r.bank_name }} · Is this your account? Save to
+                        confirm.
+                      </p>
+                    </div>
+                  </div>
                 }
               </div>
             </div>
@@ -386,10 +472,10 @@
             <div class="mt-6 flex justify-end border-t border-ink/10 pt-5">
               <button
                 type="submit"
-                [disabled]="isSavingBank() || bankForm.pristine"
+                [disabled]="isSavingBank() || isResolving() || !resolved()"
                 class="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {{ isSavingBank() ? "Saving..." : "Save bank details" }}
+                {{ isSavingBank() ? "Saving..." : "Confirm and save" }}
               </button>
             </div>
           </form>

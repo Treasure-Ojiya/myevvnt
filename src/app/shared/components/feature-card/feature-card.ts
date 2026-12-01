@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { catchError, map, of, switchMap } from 'rxjs';
+import { catchError, map, of, switchMap, forkJoin } from 'rxjs';
 import { EventListItem, EventModel } from '../../../app-model/model';
 import { ExploreService } from '../../../core/services/explore-service/explore-service';
 
@@ -49,6 +49,38 @@ export class FeatureCard {
     this.loadEvents();
   }
 
+  private loadStartingPrices(events: EventListItem[]): void {
+    const missing = events
+      .filter((e) => e.event_type === 'paid' && e.starting_price == null)
+      .filter((e) => this.startingPrices()[e.uuid] === undefined);
+
+    if (missing.length === 0) return;
+
+    forkJoin(
+      missing.map((e) =>
+        this.exploreService.getEvent(e.uuid).pipe(
+          map((full) => ({
+            id: e.uuid,
+            price: this.cheapestTicket(full),
+          })),
+          catchError(() => of(null)),
+        ),
+      ),
+    ).subscribe((results) => {
+      this.startingPrices.update((current) => {
+        const next = { ...current };
+
+        for (const result of results) {
+          if (result && result.price !== null) {
+            next[result.id] = result.price;
+          }
+        }
+
+        return next;
+      });
+    });
+  }
+
   private cheapestTicket(event: EventModel): number | null {
     const available = event.ticket_types.filter(
       (t) => t.available_quantity > 0,
@@ -83,8 +115,13 @@ export class FeatureCard {
       )
       .subscribe(({ list, isFeatured }) => {
         this.showingFeatured.set(isFeatured);
-        this.events.set(this.upcoming(list));
+
+        const upcomingEvents = this.upcoming(list);
+
+        this.events.set(upcomingEvents);
         this.isLoading.set(false);
+
+        this.loadStartingPrices(upcomingEvents);
       });
   }
 

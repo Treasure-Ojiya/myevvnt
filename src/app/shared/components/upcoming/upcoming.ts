@@ -1,4 +1,3 @@
-
 import {
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
@@ -10,7 +9,7 @@ import {
 
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { catchError, of } from 'rxjs';
+import { catchError, forkJoin, map, of } from 'rxjs';
 
 import { EventListItem, EventModel } from '../../../app-model/model';
 import { ExploreService } from '../../../core/services/explore-service/explore-service';
@@ -28,6 +27,7 @@ export class Upcoming {
   private exploreService = inject(ExploreService);
 
   events = signal<EventListItem[]>([]);
+  startingPrices = signal<Record<string, number>>({});
   isLoading = signal(true);
 
   private swiperStarted = false;
@@ -48,14 +48,18 @@ export class Upcoming {
     this.exploreService
       .getEvents({})
       .pipe(
-        catchError(error => {
+        catchError((error) => {
           console.error('Failed to load upcoming events:', error);
           return of([] as EventListItem[]);
-        })
+        }),
       )
-      .subscribe(list => {
-        this.events.set(this.upcoming(list));
+      .subscribe((list) => {
+        const upcomingEvents = this.upcoming(list);
+
+        this.events.set(upcomingEvents);
         this.isLoading.set(false);
+
+        this.loadStartingPrices(upcomingEvents);
       });
   }
 
@@ -64,25 +68,68 @@ export class Upcoming {
     const now = Date.now();
 
     return list
-      .filter(event => new Date(event.event_date).getTime() >= now)
+      .filter((event) => new Date(event.event_date).getTime() >= now)
       .sort(
         (a, b) =>
-          new Date(a.event_date).getTime() -
-          new Date(b.event_date).getTime()
+          new Date(a.event_date).getTime() - new Date(b.event_date).getTime(),
       )
       .slice(0, MAX_SLIDES);
   }
 
-priceFor(event: EventListItem): number | null {
-  return event.starting_price ?? null;
-}
+  private loadStartingPrices(events: EventListItem[]): void {
+    const missing = events
+      .filter((e) => e.event_type === 'paid' && e.starting_price == null)
+      .filter((e) => this.startingPrices()[e.uuid] === undefined);
 
-formatPrice(amount: number): string {
-  return `₦${amount.toLocaleString('en-NG')}`;
-}
+    if (missing.length === 0) {
+      return;
+    }
+
+    forkJoin(
+      missing.map((e) =>
+        this.exploreService.getEvent(e.uuid).pipe(
+          map((full) => ({
+            id: e.uuid,
+            price: this.cheapestTicket(full),
+          })),
+          catchError(() => of(null)),
+        ),
+      ),
+    ).subscribe((results) => {
+      this.startingPrices.update((current) => {
+        const next = { ...current };
+
+        for (const result of results) {
+          if (result && result.price !== null) {
+            next[result.id] = result.price;
+          }
+        }
+
+        return next;
+      });
+    });
+  }
+
+  private cheapestTicket(event: EventModel): number | null {
+    const available = event.ticket_types.filter(
+      (t) => t.available_quantity > 0,
+    );
+
+    const pool = available.length ? available : event.ticket_types;
+
+    return pool.length ? Math.min(...pool.map((t) => t.price)) : null;
+  }
+
+  priceFor(event: EventListItem): number | null {
+    return event.starting_price ?? this.startingPrices()[event.uuid] ?? null;
+  }
+
+  formatPrice(amount: number): string {
+    return `₦${amount.toLocaleString('en-NG')}`;
+  }
 
   private startSwiper(
-    swiperEl: HTMLElement & { initialize?: () => void }
+    swiperEl: HTMLElement & { initialize?: () => void },
   ): void {
     Object.assign(swiperEl, {
       breakpoints: {

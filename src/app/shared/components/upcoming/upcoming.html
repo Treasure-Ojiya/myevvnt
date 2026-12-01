@@ -136,16 +136,16 @@
                 <span class="line-clamp-1">{{ event.location }}</span>
                 <span aria-hidden="true">·</span>
                 <span class="shrink-0">
-                  {{ event.event_date | date: "MMM d, y" }} </span
-                >·<span class="text-sm font-semibold text-ink">
-                  @if (event.event_type === "free") {
-                    Free entry
-                  } @else if (priceFor(event) !== null) {
-                    From {{ formatPrice(priceFor(event)!) }}
-                  } @else {
-                    Paid event
-                  }
+                  {{ event.event_date | date: "MMM d, y" }}
                 </span>
+              </div>
+
+              <div>
+                @if (priceFor(event) !== null) {
+                  <span class="text-sm font-semibold text-success-dark">
+                    From {{ formatPrice(priceFor(event)!) }}
+                  </span>
+                }
               </div>
 
               <a

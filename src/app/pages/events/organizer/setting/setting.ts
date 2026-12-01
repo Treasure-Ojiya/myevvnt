@@ -8,7 +8,24 @@ import {
   Validators,
 } from '@angular/forms';
 
-import { UpdateUserModel, UserModel } from '../../../../app-model/model';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  catchError,
+  debounceTime,
+  distinctUntilChanged,
+  filter,
+  map,
+  of,
+  switchMap,
+  tap,
+} from 'rxjs';
+
+import {
+  BankItem,
+  ResolveBankResponse,
+  UpdateUserModel,
+  UserModel,
+} from '../../../../app-model/model';
 import { OrganizerService } from '../../../../core/services/organizer-service/organizer-service';
 import { ToastService } from '../../../../core/services/toast-service/toast-service';
 
@@ -60,7 +77,7 @@ export class Setting implements OnInit {
 
   // ─── Bank form ───
   readonly bankForm = this.fb.nonNullable.group({
-    bank_name: ['', Validators.required],
+    bank_code: ['', Validators.required],
     bank_account_number: [
       '',
       [Validators.required, Validators.pattern(/^\d{10}$/)],
@@ -68,8 +85,68 @@ export class Setting implements OnInit {
   });
   readonly isSavingBank = signal(false);
 
+  // Banks for the dropdown (name shown, code submitted)
+  readonly banks = signal<BankItem[]>([]);
+  readonly banksLoading = signal(true);
+  readonly banksError = signal('');
+
+  // The account holder's name, fetched once the bank and 10 digits are entered.
+  readonly resolved = signal<ResolveBankResponse | null>(null);
+  readonly isResolving = signal(false);
+  readonly resolveError = signal('');
+
+  constructor() {
+    // Check the account automatically once the bank and a full account number are in.
+    this.bankForm.valueChanges
+      .pipe(
+        map(() => this.bankForm.getRawValue()),
+        map((check) => ({
+          code: check.bank_code,
+          number: check.bank_account_number.trim(),
+        })),
+        distinctUntilChanged(
+          (a, b) => a.code === b.code && a.number === b.number,
+        ),
+        tap(() => {
+          this.resolved.set(null);
+          this.resolveError.set('');
+          this.isResolving.set(false);
+        }),
+        debounceTime(350),
+        filter(
+          ({ code, number }) =>
+            !!code &&
+            /^\d{10}$/.test(number) &&
+            !this.isSavedAccount(code, number),
+        ),
+        tap(() => this.isResolving.set(true)),
+        switchMap(({ code, number }) =>
+          this.organizerService
+            .resolveBank({ bank_code: code, bank_account_number: number })
+            .pipe(
+              catchError((error) => {
+                console.error('Failed to verify the account:', error);
+                this.resolveError.set(
+                  this.errorText(
+                    error,
+                    'We could not verify this account. Check the bank and number.',
+                  ),
+                );
+                return of(null);
+              }),
+            ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((result) => {
+        this.isResolving.set(false);
+        if (result) this.resolved.set(result);
+      });
+  }
+
   ngOnInit(): void {
     this.loadProfile();
+    this.loadBanks();
   }
 
   // Organization accounts have an organization name; individuals don't.
@@ -91,6 +168,7 @@ export class Setting implements OnInit {
       next: (user) => {
         this.profile.set(user);
         this.fillForms(user);
+        this.syncBankSelection();
         this.isLoading.set(false);
       },
       error: (error) => {
@@ -114,10 +192,14 @@ export class Setting implements OnInit {
     org.setValidators(this.isOrganization() ? Validators.required : null);
     org.updateValueAndValidity();
 
-    this.bankForm.reset({
-      bank_name: user.bank_name ?? '',
-      bank_account_number: user.bank_account_number ?? '',
-    });
+    this.bankForm.reset(
+      {
+        bank_code: user.bank_code ?? '',
+        bank_account_number: user.bank_account_number ?? '',
+      },
+      { emitEvent: false },
+    );
+    this.resolved.set(null);
   }
 
   // ─────────────── Profile ───────────────
@@ -131,21 +213,21 @@ export class Setting implements OnInit {
       return;
     }
 
-    const v = this.profileForm.getRawValue();
+    const profile = this.profileForm.getRawValue();
 
     // Only send what actually changed
     const changes: UpdateUserModel = {};
-    if (v.first_name.trim() !== current.first_name)
-      changes.first_name = v.first_name.trim();
-    if (v.last_name.trim() !== current.last_name)
-      changes.last_name = v.last_name.trim();
-    if (v.phone.trim() !== (current.phone ?? ''))
-      changes.phone = v.phone.trim();
+    if (profile.first_name.trim() !== current.first_name)
+      changes.first_name = profile.first_name.trim();
+    if (profile.last_name.trim() !== current.last_name)
+      changes.last_name = profile.last_name.trim();
+    if (profile.phone.trim() !== (current.phone ?? ''))
+      changes.phone = profile.phone.trim();
     if (
       this.isOrganization() &&
-      v.organization.trim() !== (current.organization ?? '')
+      profile.organization.trim() !== (current.organization ?? '')
     ) {
-      changes.organization = v.organization.trim();
+      changes.organization = profile.organization.trim();
     }
 
     if (Object.keys(changes).length === 0) {
@@ -173,8 +255,6 @@ export class Setting implements OnInit {
       },
     });
   }
-
-  // ─────────────── Password ───────────────
 
   changePassword(): void {
     if (this.isSavingPassword()) return;
@@ -211,7 +291,53 @@ export class Setting implements OnInit {
       });
   }
 
-  // ─────────────── Bank details ───────────────
+  loadBanks(): void {
+    this.banksLoading.set(true);
+    this.banksError.set('');
+
+    this.organizerService.getBanks().subscribe({
+      next: (banks) => {
+        this.banks.set([...banks].sort((x, y) => x.name.localeCompare(y.name)));
+        this.banksLoading.set(false);
+        this.syncBankSelection();
+      },
+      error: (error) => {
+        console.error('Failed to load banks:', error);
+        this.banksError.set('The list of banks could not be loaded.');
+        this.banksLoading.set(false);
+      },
+    });
+  }
+
+  // If the saved account came back with a bank name but no code, pick the matching bank.
+  private syncBankSelection(): void {
+    const user = this.profile();
+    const control = this.bankForm.controls.bank_code;
+
+    if (!user || this.banks().length === 0 || control.value) return;
+
+    const match = this.banks().find(
+      (b) => b.name.toLowerCase() === (user.bank_name ?? '').toLowerCase(),
+    );
+
+    if (match) {
+      control.setValue(match.code, { emitEvent: false });
+      this.bankForm.markAsPristine();
+    }
+  }
+
+  // The account on file doesn't need checking again.
+  private isSavedAccount(code: string, number: string): boolean {
+    const user = this.profile();
+    return (
+      !!user && user.bank_code === code && user.bank_account_number === number
+    );
+  }
+
+  /** Last four digits of the saved account, for display. */
+  last4(accountNumber: string | null | undefined): string {
+    return (accountNumber ?? '').slice(-4);
+  }
 
   saveBank(): void {
     if (this.isSavingBank()) return;
@@ -221,19 +347,29 @@ export class Setting implements OnInit {
       return;
     }
 
-    const v = this.bankForm.getRawValue();
+    // The name must have been checked and shown first.
+    if (!this.resolved()) return;
+
+    const bank = this.bankForm.getRawValue();
 
     this.isSavingBank.set(true);
 
     this.organizerService
       .updateBankDetails({
-        bank_name: v.bank_name.trim(),
-        bank_account_number: v.bank_account_number.trim(),
+        bank_code: bank.bank_code,
+        bank_account_number: bank.bank_account_number.trim(),
       })
       .subscribe({
         next: (updated) => {
-          this.profile.set(updated);
-          this.bankForm.markAsPristine();
+          this.profile.set(updated as unknown as UserModel);
+          this.bankForm.reset(
+            {
+              bank_code: updated.bank_code ?? bank.bank_code,
+              bank_account_number: updated.bank_account_number,
+            },
+            { emitEvent: false },
+          );
+          this.resolved.set(null);
           this.isSavingBank.set(false);
           this.toastService.show('Bank details saved.', 'success');
         },
@@ -275,6 +411,9 @@ export class Setting implements OnInit {
           )
           .join(' | ');
       }
+
+      const message = (error.error as { message?: unknown } | null)?.message;
+      if (typeof message === 'string') return message;
     }
     return fallback;
   }

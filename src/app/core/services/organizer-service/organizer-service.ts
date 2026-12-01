@@ -22,6 +22,9 @@ import {
   UpdatePasswordRequest,
   UpdateBankDetailsRequest,
   UpdateBankDetailsResponse,
+  BankItem,
+  ResolveBankRequest,
+  ResolveBankResponse,
   OrganizerDashboardSummary,
   OrganizerOrderDetails,
 } from '../../../app-model/model';
@@ -34,8 +37,10 @@ export class OrganizerService {
 
   constructor(private http: HttpClient) {}
 
-  getDashboardSummary():Observable<OrganizerDashboardSummary>{
-return this.http.get<OrganizerDashboardSummary>(`${this.baseUrl}/organizer/summary`)
+  getDashboardSummary(): Observable<OrganizerDashboardSummary> {
+    return this.http.get<OrganizerDashboardSummary>(
+      `${this.baseUrl}/organizer/summary`,
+    );
   }
 
   createEvent(
@@ -129,8 +134,10 @@ return this.http.get<OrganizerDashboardSummary>(`${this.baseUrl}/organizer/summa
     );
   }
 
-  getOrganizerOrder():Observable<OrganizerOrderDetails[]>{
-    return this.http.get<OrganizerOrderDetails[]>(`${this.baseUrl}/organizer/orders`)
+  getOrganizerOrder(): Observable<OrganizerOrderDetails[]> {
+    return this.http.get<OrganizerOrderDetails[]>(
+      `${this.baseUrl}/organizer/orders`,
+    );
   }
 
   // 1. Fetch the list for the table
@@ -171,10 +178,28 @@ return this.http.get<OrganizerDashboardSummary>(`${this.baseUrl}/organizer/summa
     return this.http.post<unknown>(`${this.baseUrl}/auth/me/password`, request);
   }
 
+  // TODO: the two bank paths below are guesses. Match them to your Swagger.
+
+  // Banks for the dropdown: show the name, submit the code.
+  getBanks(): Observable<BankItem[]> {
+    return this.http.get<BankItem[]>(
+      `${this.baseUrl}/auth/me/bank-details/banks`,
+    );
+  }
+
+  // Returns the account holder's name for the user to confirm. Saves nothing.
+  resolveBank(request: ResolveBankRequest): Observable<ResolveBankResponse> {
+    return this.http.post<ResolveBankResponse>(
+      `${this.baseUrl}/auth/me/bank-details/resolve`,
+      request,
+    );
+  }
+
+  // PATCH: saves the bank code and account number.
   updateBankDetails(
     request: UpdateBankDetailsRequest,
   ): Observable<UpdateBankDetailsResponse> {
-    return this.http.put<UpdateBankDetailsResponse>(
+    return this.http.patch<UpdateBankDetailsResponse>(
       `${this.baseUrl}/auth/me/bank-details`,
       request,
     );
