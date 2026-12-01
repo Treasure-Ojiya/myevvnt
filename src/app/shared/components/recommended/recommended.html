@@ -118,7 +118,7 @@
                 <span>{{ event.event_date | date: "MMM d, y" }}</span>
               </div>
 
-              <div>
+              <div class="mb-2">
                 @if (priceFor(event) !== null) {
                   <span class="text-sm font-semibold text-success-dark">
                     From {{ formatPrice(priceFor(event)!) }}
