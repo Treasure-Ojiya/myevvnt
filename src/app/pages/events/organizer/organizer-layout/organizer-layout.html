@@ -3,7 +3,7 @@
   (keydown.escape)="closeMobileMenu()"
 >
   <header
-    class="z-30 flex shrink-0 items-center justify-between bg-nav px-4 py-1 font-semibold text-white shadow-sm sm:px-6"
+    class="z-30 flex shrink-0 items-center justify-between bg-nav px-4 font-semibold text-white shadow-sm sm:px-6"
   >
     <div class="flex items-center gap-3">
       <button
@@ -17,13 +17,12 @@
         <i class="fas fa-bars text-lg" aria-hidden="true"></i>
       </button>
 
-      <a routerLink="/home" aria-label="Tixly home" class="block rounded-md">
-        <img
-          src="assets/logo/tixly-logo.png"
-          alt="Tixly"
-          class="block h-auto w-20"
-        />
-      </a>
+    <a routerLink="/home" class="shrink-0">
+      <img
+        src="assets/logo/tixly-logo.png"
+        alt="Tixly-Logo"
+        class="block w-20 h-auto cursor-pointer"
+      />
     </div>
 
     <div
