@@ -13,7 +13,7 @@ import {
   ConfirmModalData,
 } from '../../../../shared/modals/confirm-modal/confirm-modal';
 
-type StatusFilter = '' | 'draft' | 'published' | 'completed' | 'cancelled';
+type StatusFilter = '' |   'published' | 'completed'  ;
 
 const PAGE_SIZE = 10;
 
@@ -52,10 +52,10 @@ export class ManageEvents {
 
   readonly statusOptions: { id: StatusFilter; label: string }[] = [
     { id: '', label: 'All' },
-    { id: 'draft', label: 'Draft' },
+    // { id: 'draft', label: 'Draft' },
     { id: 'published', label: 'Published' },
     { id: 'completed', label: 'Completed' },
-    { id: 'cancelled', label: 'Cancelled' },
+    // { id: 'cancelled', label: 'Cancelled' },
   ];
 
   hasFilters = computed(() => !!this.query().trim() || !!this.statusFilter());

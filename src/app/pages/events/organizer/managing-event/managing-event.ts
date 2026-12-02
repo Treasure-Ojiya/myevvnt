@@ -47,7 +47,7 @@ export class ManagingEvent implements OnInit {
   private formBuilder = inject(FormBuilder);
   private toastService = inject(ToastService);
 
-  private eventId = '';
+  private orderId = '';
 
   // =========================
   // Tabs (shown down the left side)
@@ -85,6 +85,8 @@ export class ManagingEvent implements OnInit {
       0,
     ),
   );
+
+  // amountTotal=computed(()=>(this.event))
 
   // =========================
   // Orders
@@ -198,7 +200,7 @@ export class ManagingEvent implements OnInit {
   // Lifecycle
   // =========================
   ngOnInit(): void {
-    this.eventId = this.route.snapshot.paramMap.get('id') ?? '';
+    this.orderId = this.route.snapshot.paramMap.get('id') ?? '';
 
     // /manage-events/:id?tab=orders opens straight on that tab.
     const tab = this.route.snapshot.queryParamMap.get('tab') as ManageView | null;
@@ -206,7 +208,7 @@ export class ManagingEvent implements OnInit {
       this.view.set(tab);
     }
 
-    if (!this.eventId) {
+    if (!this.orderId) {
       this.loadError.set('This event link is incomplete.');
       this.isLoading.set(false);
       return;
@@ -219,7 +221,7 @@ export class ManagingEvent implements OnInit {
     this.isLoading.set(true);
     this.loadError.set('');
 
-    this.exploreService.getEvent(this.eventId).subscribe({
+    this.exploreService.getEvent(this.orderId).subscribe({
       next: (event) => {
         this.event.set(event);
         this.initializeEditForm(event);
@@ -281,7 +283,7 @@ export class ManagingEvent implements OnInit {
     this.ordersLoading.set(true);
     this.ordersError.set('');
 
-    this.organizerService.getEventOrders(this.eventId).subscribe({
+    this.organizerService.getEventOrders(this.orderId).subscribe({
       next: (orders) => {
         this.orders.set(orders);
         this.ordersLoaded.set(true);
@@ -311,7 +313,7 @@ export class ManagingEvent implements OnInit {
     this.attendeesLoading.set(true);
     this.attendeesError.set('');
 
-    this.organizerService.getEventBookingProperties(this.eventId).subscribe({
+    this.organizerService.getEventBookingProperties(this.orderId).subscribe({
       next: (bookings) => {
         this.bookings.set(bookings);
         this.attendeesLoaded.set(true);
