@@ -269,7 +269,7 @@ export class OrganizerService {
     order_id: string,
   ): Observable<UndoCheckInResponse> {
     return this.http.post<UndoCheckInResponse>(
-      `${this.baseUrl}/events/${event_id}/checkin/${order_id}/undo`,
+      `${this.baseUrl}/events/${event_id}/check-in/${order_id}/undo`,
       {},
     );
   }
