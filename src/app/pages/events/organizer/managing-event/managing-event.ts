@@ -15,16 +15,26 @@ import {
   UpdateTicketTypeModel,
   BookedEventOrderId,
   EventBookingProperty,
-} from '../../../../app-model/model';
-
+  EventCheckInResponse,
+  EventGuestCheckIn,
+  EventGuestListResponse,
+  EventIdCheckInStats,
+  CreateEventCheckInStaffRequest,
+CreateEventCheckInStaffResponse,} from '../../../../app-model/model';
+import {UserService} from '../../../../core/services/user-service/user-service'
 import { ExploreService } from '../../../../core/services/explore-service/explore-service';
 import { OrganizerService } from '../../../../core/services/organizer-service/organizer-service';
 import { ToastService } from '../../../../core/services/toast-service/toast-service';
 
-type ManageView = 'details' | 'orders' | 'attendees' | 'edit' | 'feature';
+type ManageView = 'details' | 'orders' | 'attendees' | 'checkin' | 'edit';
 
-const VIEWS: ManageView[] = ['details', 'orders', 'attendees', 'edit', 'feature'];
-
+const VIEWS: ManageView[] = [
+  'details',
+  'orders',
+  'attendees',
+  'checkin',
+  'edit',
+];
 // Buyers shown at a time in the attendees tab ("Show more" adds another page).
 const ATTENDEE_PAGE = 20;
 
@@ -42,6 +52,7 @@ interface EditableTicket {
 export class ManagingEvent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private userService = inject(UserService);
   private exploreService = inject(ExploreService);
   private organizerService = inject(OrganizerService);
   private formBuilder = inject(FormBuilder);
@@ -52,12 +63,27 @@ export class ManagingEvent implements OnInit {
   // =========================
   // Tabs (shown down the left side)
   // =========================
-  readonly tabs: { id: ManageView; label: string; short: string; icon: string }[] = [
-    { id: 'details', label: 'Overview', short: 'Overview', icon: 'fa-chart-pie' },
+  readonly tabs: {
+    id: ManageView;
+    label: string;
+    short: string;
+    icon: string;
+  }[] = [
+    {
+      id: 'details',
+      label: 'Overview',
+      short: 'Overview',
+      icon: 'fa-chart-pie',
+    },
     { id: 'orders', label: 'Orders', short: 'Orders', icon: 'fa-receipt' },
     { id: 'attendees', label: 'Attendees', short: 'Guests', icon: 'fa-users' },
+    {
+      id: 'checkin',
+      label: 'Check-in',
+      short: 'Check-in',
+      icon: 'fa-user-check',
+    },
     { id: 'edit', label: 'Edit event', short: 'Edit', icon: 'fa-pen' },
-    { id: 'feature', label: 'Feature event', short: 'Feature', icon: 'fa-star' },
   ];
 
   view = signal<ManageView>('details');
@@ -169,6 +195,62 @@ export class ManagingEvent implements OnInit {
     () => this.visibleBookings().length > this.attendeeLimit(),
   );
 
+  
+  // =========================
+  // Check-in
+  // =========================
+  checkInStats = signal<EventIdCheckInStats | null>(null);
+  checkInGuests = signal<EventGuestCheckIn[]>([]);
+  checkInStaff = signal<CreateEventCheckInStaffResponse[]>([]);
+
+  checkInLoading = signal(false);
+  checkInStatsLoading = signal(false);
+  checkInStaffLoading = signal(false);
+
+  checkInError = signal('');
+  checkInStatsError = signal('');
+
+  checkInSearch = signal('');
+  checkInStatus = signal<'' | 'checked_in' | 'not_checked_in'>('');
+
+  checkInLimit = 20;
+  checkInOffset = signal(0);
+  checkInTotal = signal(0);
+
+  manualOrderId = signal('');
+  manualOrderRef = signal('');
+  scanCode = signal('');
+
+  manualCheckInLoading = signal(false);
+  scanCheckInLoading = signal(false);
+
+  staffUserId = signal('');
+  staffAdding = signal(false);
+  staffError = signal('');
+
+  lastCheckInResult = signal<EventCheckInResponse | null>(null);
+  undoingOrderId = signal<string | null>(null);
+
+  checkInTotalPages = computed(() =>
+    Math.max(1, Math.ceil(this.checkInTotal() / this.checkInLimit)),
+  );
+
+  checkInCurrentPage = computed(
+    () => Math.floor(this.checkInOffset() / this.checkInLimit) + 1,
+  );
+
+  checkInProgress = computed(() => {
+    const stats = this.checkInStats();
+    return stats?.percent ?? 0;
+  });
+
+  // =========================
+  // Add staff
+  staffForm = this.formBuilder.group({
+  full_name: ['', [Validators.required, Validators.minLength(2)]],
+  email: ['', [Validators.required, Validators.email]],
+});
+
   // =========================
   // Edit event
   // =========================
@@ -190,20 +272,15 @@ export class ManagingEvent implements OnInit {
   });
 
   // =========================
-  // Feature event
-  // =========================
-  showFeatureConfirmation = signal(false);
-  isStartingFeaturePayment = signal(false);
-  featureError = signal('');
-
-  // =========================
   // Lifecycle
   // =========================
   ngOnInit(): void {
     this.orderId = this.route.snapshot.paramMap.get('id') ?? '';
 
     // /manage-events/:id?tab=orders opens straight on that tab.
-    const tab = this.route.snapshot.queryParamMap.get('tab') as ManageView | null;
+    const tab = this.route.snapshot.queryParamMap.get(
+      'tab',
+    ) as ManageView | null;
     if (tab && VIEWS.includes(tab)) {
       this.view.set(tab);
     }
@@ -273,6 +350,10 @@ export class ManagingEvent implements OnInit {
 
     if (view === 'attendees' && !this.attendeesLoaded()) {
       this.loadAttendees();
+    }
+
+    if (view === 'checkin') {
+      this.loadCheckInData();
     }
   }
 
@@ -373,6 +454,278 @@ export class ManagingEvent implements OnInit {
 
   isExpanded(orderId: string): boolean {
     return this.expandedOrders().has(orderId);
+  }
+
+  //==========================
+  // Checkin
+  //===========================
+  loadCheckInData(): void {
+    this.loadCheckInStats();
+    this.loadCheckInGuests();
+    this.loadCheckInStaff();
+  }
+
+  loadCheckInStats(): void {
+    this.checkInStatsLoading.set(true);
+    this.checkInStatsError.set('');
+
+    this.organizerService.getEventCheckInStats(this.orderId).subscribe({
+      next: (stats) => {
+        this.checkInStats.set(stats);
+        this.checkInStatsLoading.set(false);
+      },
+      error: (error) => {
+        console.error('Failed to load check-in statistics:', error);
+        this.checkInStatsError.set(
+          this.errorText(error, 'Could not load check-in statistics.'),
+        );
+        this.checkInStatsLoading.set(false);
+      },
+    });
+  }
+
+  loadCheckInGuests(): void {
+    this.checkInLoading.set(true);
+    this.checkInError.set('');
+
+    this.organizerService
+      .getEventCheckInGuests(this.orderId, {
+        q: this.checkInSearch().trim() || undefined,
+        status: this.checkInStatus() || undefined,
+        limit: this.checkInLimit,
+        offset: this.checkInOffset(),
+      })
+      .subscribe({
+        next: (response) => {
+          this.checkInGuests.set(response.items);
+          this.checkInTotal.set(response.total);
+          this.checkInLoading.set(false);
+        },
+        error: (error) => {
+          console.error('Failed to load check-in guests:', error);
+          this.checkInError.set(
+            this.errorText(error, 'Could not load the guest list.'),
+          );
+          this.checkInLoading.set(false);
+        },
+      });
+  }
+
+  onCheckInSearch(value: string): void {
+    this.checkInSearch.set(value);
+    this.checkInOffset.set(0);
+    this.loadCheckInGuests();
+  }
+
+  setCheckInStatus(value: '' | 'checked_in' | 'not_checked_in'): void {
+    this.checkInStatus.set(value);
+    this.checkInOffset.set(0);
+    this.loadCheckInGuests();
+  }
+
+  changeCheckInPage(direction: -1 | 1): void {
+    const nextOffset = this.checkInOffset() + direction * this.checkInLimit;
+
+    if (nextOffset < 0 || nextOffset >= this.checkInTotal()) {
+      return;
+    }
+
+    this.checkInOffset.set(nextOffset);
+    this.loadCheckInGuests();
+  }
+
+  manualCheckIn(): void {
+    const orderId = this.manualOrderId().trim();
+    const orderRef = this.manualOrderRef().trim();
+
+    if (!orderId || !orderRef || this.manualCheckInLoading()) {
+      return;
+    }
+
+    this.manualCheckInLoading.set(true);
+    this.lastCheckInResult.set(null);
+
+    this.organizerService
+      .manualCheckIn(this.orderId, {
+        order_id: orderId,
+        order_ref: orderRef,
+      })
+      .subscribe({
+        next: (response) => {
+          this.lastCheckInResult.set(response);
+          this.manualOrderId.set('');
+          this.manualOrderRef.set('');
+          this.manualCheckInLoading.set(false);
+          this.refreshCheckInData();
+          this.toastService.show(response.message, 'success');
+        },
+        error: (error) => {
+          this.manualCheckInLoading.set(false);
+          this.toastService.show(
+            this.errorText(error, 'Could not check in this order.'),
+            'error',
+            5000,
+          );
+        },
+      });
+  }
+
+  scanCheckIn(): void {
+    const code = this.scanCode().trim();
+
+    if (!code || this.scanCheckInLoading()) {
+      return;
+    }
+
+    this.scanCheckInLoading.set(true);
+    this.lastCheckInResult.set(null);
+
+    this.organizerService.scanCheckIn(this.orderId, { code }).subscribe({
+      next: (response) => {
+        this.lastCheckInResult.set(response);
+        this.scanCode.set('');
+        this.scanCheckInLoading.set(false);
+        this.refreshCheckInData();
+        this.toastService.show(response.message, 'success');
+      },
+      error: (error) => {
+        this.scanCheckInLoading.set(false);
+        this.toastService.show(
+          this.errorText(error, 'Could not verify this QR code.'),
+          'error',
+          5000,
+        );
+      },
+    });
+  }
+
+  undoGuestCheckIn(guest: EventGuestCheckIn): void {
+    if (!guest.checked_in || this.undoingOrderId()) {
+      return;
+    }
+
+    this.undoingOrderId.set(guest.order_id);
+
+    this.organizerService.undoCheckIn(this.orderId, guest.order_id).subscribe({
+      next: () => {
+        this.undoingOrderId.set(null);
+        this.toastService.show('Check-in has been undone.', 'success');
+        this.refreshCheckInData();
+      },
+      error: (error) => {
+        this.undoingOrderId.set(null);
+        this.toastService.show(
+          this.errorText(error, 'Could not undo this check-in.'),
+          'error',
+          5000,
+        );
+      },
+    });
+  }
+
+  loadCheckInStaff(): void {
+    this.checkInStaffLoading.set(true);
+    this.staffError.set('');
+
+    this.organizerService.getEventCheckInStaff(this.orderId).subscribe({
+      next: (staff) => {
+        this.checkInStaff.set(staff);
+        this.checkInStaffLoading.set(false);
+      },
+      error: (error) => {
+        console.error('Failed to load check-in staff:', error);
+        this.staffError.set(
+          this.errorText(error, 'Could not load check-in staff.'),
+        );
+        this.checkInStaffLoading.set(false);
+      },
+    });
+  }
+
+  addCheckInStaff(): void {
+  if (this.staffForm.invalid || this.staffAdding()) {
+    this.staffForm.markAllAsTouched();
+    return;
+  }
+
+  const body: CreateEventCheckInStaffRequest = {
+    full_name: this.staffForm.controls.full_name.value!.trim(),
+    email: this.staffForm.controls.email.value!.trim(),
+  };
+
+  this.staffAdding.set(true);
+  this.staffError.set('');
+
+  this.userService.getUser().subscribe({
+    next: (user) => {
+      const userId = user?.uuid;
+      if (!userId) {
+        this.staffAdding.set(false);
+        this.staffError.set('Unable to identify your account. Please sign in again.');
+        return;
+      }
+
+      this.organizerService
+        .addEventCheckInStaff(this.orderId, userId, body)
+        .subscribe({
+          next: (staff) => {
+            this.checkInStaff.update((list) => [
+              ...list.filter((item) => item.user_id !== staff.user_id),
+              staff,
+            ]);
+
+            this.staffForm.reset();
+            this.staffAdding.set(false);
+
+            this.toastService.show(
+              `${staff.full_name} was added as check-in staff.`,
+              'success',
+            );
+          },
+          error: (error) => {
+            this.staffAdding.set(false);
+            this.staffError.set(
+              this.errorText(error, 'Could not add this staff member.'),
+            );
+          },
+        });
+    },
+    error: (error) => {
+      this.staffAdding.set(false);
+      this.staffError.set(
+        this.errorText(error, 'Unable to identify your account. Please sign in again.'),
+      );
+    },
+  });
+}
+
+  removeCheckInStaff(staff:   CreateEventCheckInStaffResponse,
+): void {
+    this.organizerService
+      .removeEventCheckInStaff(this.orderId, staff.user_id)
+      .subscribe({
+        next: () => {
+          this.checkInStaff.update((list) =>
+            list.filter((item) => item.user_id !== staff.user_id),
+          );
+          this.toastService.show(
+            `${staff.full_name} was removed from check-in staff.`,
+            'success',
+          );
+        },
+        error: (error) => {
+          this.toastService.show(
+            this.errorText(error, 'Could not remove this staff member.'),
+            'error',
+            5000,
+          );
+        },
+      });
+  }
+
+  private refreshCheckInData(): void {
+    this.loadCheckInStats();
+    this.loadCheckInGuests();
   }
 
   // =========================
@@ -559,58 +912,6 @@ export class ManagingEvent implements OnInit {
           this.savingTicketId.set(null);
         },
       });
-  }
-
-  // =========================
-  // Feature event
-  // =========================
-  openFeatureConfirmation(): void {
-    this.featureError.set('');
-    this.showFeatureConfirmation.set(true);
-  }
-
-  cancelFeatureConfirmation(): void {
-    this.showFeatureConfirmation.set(false);
-    this.featureError.set('');
-  }
-
-  confirmFeaturePayment(): void {
-    const event = this.event();
-
-    if (!event || event.featured || this.isStartingFeaturePayment()) {
-      return;
-    }
-
-    this.isStartingFeaturePayment.set(true);
-    this.featureError.set('');
-
-    this.organizerService.payForEvent(event.uuid).subscribe({
-      next: (response) => {
-        if (!response.authorization_url) {
-          this.isStartingFeaturePayment.set(false);
-          this.featureError.set(
-            'Payment could not be started. Please try again.',
-          );
-          return;
-        }
-
-        // Redirect the organizer to Paystack.
-        window.location.assign(response.authorization_url);
-      },
-
-      error: (error) => {
-        console.error('Feature payment failed:', error);
-
-        this.featureError.set(
-          this.errorText(
-            error,
-            'Could not initiate payment. Please try again.',
-          ),
-        );
-
-        this.isStartingFeaturePayment.set(false);
-      },
-    });
   }
 
   // =========================

@@ -264,6 +264,20 @@ export interface UserRecommended {
   image_url: string;
 }
 
+// display of qr for attendees
+// has a params:order_id, and a response of a qr image(png) and a qr code string. The qr code string is what is scanned for check-in.
+export interface EventQR {
+  //i do not know how to write a field for imgages, the swagger has dropdown for image/png
+}
+
+//incase a register user is added or invited to work as a check-in staff for an organizer
+export interface UserEventCheckIn {
+  event_id: string;
+  title: string;
+  event_date: string;
+  location: string;
+}
+
 // =========================
 // Payment
 // =========================
@@ -445,11 +459,9 @@ export interface UpdateTicketTypeModel {
   price?: number;
   total_quantity?: number;
 }
-
 export interface UpdateToFeaturedRequest {
   featured: boolean;
 }
-
 export interface FeaturePaymentResponse {
   event_id: string;
   authorization_url: string;
@@ -507,13 +519,86 @@ export interface EventOrderIdAttendees {
   phone: string;
 }
 
-export interface EventCheckInRequest {
+export interface EventCheckInRequestManual {
   order_id: string;
+  order_ref: string;
+}
+
+export interface EventCheckInRequestScan {
+  code: string;
+}
+
+export interface EventAttendeesToCheckIn {
+  uuid: string;
+  ticket_index: number | string;
+  full_name: string;
+  email: string;
+  phone: string;
+}
+
+export interface EventGuestCheckIn {
+  order_id: string;
+  order_ref: string;
+  buyer_name: string;
+  buyer_email: string;
+  ticket_type: string;
+  quantity: number;
+  status: string;
+  checked_in: boolean;
+  checked_in_at: string | null;
+  checked_in_by: string | null;
+  booked_at: string;
+  attendees: EventAttendeesToCheckIn[];
 }
 
 export interface EventCheckInResponse {
-  order_id: string;
-  checked_in: boolean;
-  checked_in_at: string;
+  result: string;
+  color: string;
   message: string;
+  guest: EventGuestCheckIn;
 }
+
+export interface EventGuestListResponse {
+  items: EventGuestCheckIn[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface EventGuestListParams {
+  q?: string;
+  status?: 'checked_in' | 'not_checked_in';
+  limit?: number;
+  offset?: number;
+}
+
+export interface EventIdCheckInStats {
+  tickets_checked_in: number;
+  tickets_total: number;
+  orders_checked_in: number;
+  orders_total: number;
+  percent: number;
+}
+
+// export interface EventCheckInStaff {
+//   user_id: string;
+//   full_name: string;
+//   email: string;
+//   added_at: string;
+// }
+
+export interface CreateEventCheckInStaffRequest {
+  full_name: string;
+  email: string;
+}
+
+export interface CreateEventCheckInStaffResponse {
+  user_id: string;
+  full_name: string;
+  email: string;
+  added_at: string;
+}
+
+export type UndoCheckInResponse = EventGuestCheckIn;
+
+//there is a delete staff endpoint with params:event_id, user_id. And the a 200 success response with a message. No model needed for that.

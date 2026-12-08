@@ -1220,100 +1220,611 @@
               </div>
             }
 
-            <!-- ═════════ FEATURE ═════════ -->
-            @case ("feature") {
-              <div
-                class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6"
-              >
-                <div class="flex items-start gap-4">
-                  <span
-                    class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent/20 text-lg text-accent-dark"
-                    aria-hidden="true"
-                  >
-                    <i class="fas fa-star"></i>
-                  </span>
-
-                  <div class="flex-1">
-                    <h2 class="text-lg font-semibold text-ink">
-                      Feature this event
-                    </h2>
-                    <p class="mt-1 text-sm leading-relaxed text-gray-500">
-                      Give your event additional visibility by featuring it on
-                      MyEvvnt.
-                    </p>
-
-                    @if (e.featured) {
-                      <p
-                        class="mt-4 inline-flex items-center gap-2 rounded-full bg-success/10 px-3.5 py-1.5 text-sm font-semibold text-success-dark"
-                      >
-                        <i
-                          class="fas fa-check-circle text-xs"
-                          aria-hidden="true"
-                        ></i>
-                        This event is already featured.
+            @case ("checkin") {
+              <div class="space-y-6">
+                <!-- Check-in statistics -->
+                <section
+                  class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6"
+                >
+                  <div class="flex items-center justify-between gap-3">
+                    <div>
+                      <h2 class="text-lg font-semibold text-ink">
+                        Event check-in
+                      </h2>
+                      <p class="mt-1 text-sm text-gray-500">
+                        Monitor attendance and manage guest entry.
                       </p>
-                    } @else {
-                      <button
-                        type="button"
-                        (click)="openFeatureConfirmation()"
-                        class="mt-4 inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark cursor-pointer"
-                      >
-                        <i class="fas fa-star text-xs" aria-hidden="true"></i>
-                        Feature event
-                      </button>
-                    }
+                    </div>
+
+                    <button
+                      type="button"
+                      (click)="loadCheckInData()"
+                      class="rounded-full border border-gray-300 px-3.5 py-2 text-xs font-semibold text-ink hover:border-brand-dark cursor-pointer"
+                    >
+                      <i
+                        class="fas fa-rotate-right mr-1"
+                        aria-hidden="true"
+                      ></i>
+                      Refresh
+                    </button>
                   </div>
-                </div>
 
-                @if (showFeatureConfirmation() && !e.featured) {
-                  <div
-                    class="mt-5 rounded-xl border border-brand/20 bg-brand-soft p-4"
-                  >
-                    <h3 class="font-semibold text-ink">
-                      Continue to feature this event?
-                    </h3>
+                  @if (checkInStatsLoading()) {
+                    <div class="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                      @for (n of [1, 2, 3, 4]; track n) {
+                        <div
+                          class="h-24 animate-pulse rounded-xl bg-gray-100"
+                        ></div>
+                      }
+                    </div>
+                  } @else if (checkInStats(); as stats) {
+                    <div class="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                      <div class="rounded-xl bg-gray-50 p-4">
+                        <p class="text-xs font-semibold text-gray-500">
+                          Tickets checked in
+                        </p>
+                        <p
+                          class="mt-2 text-2xl font-bold tabular-nums text-ink"
+                        >
+                          {{ stats.tickets_checked_in }}
+                        </p>
+                        <p class="mt-1 text-xs text-gray-500">
+                          of {{ stats.tickets_total }} tickets
+                        </p>
+                      </div>
 
-                    <p class="mt-2 text-sm leading-relaxed text-gray-600">
-                      You'll be redirected to Paystack to complete payment. Your
-                      event will be published and marked as featured
-                      automatically once payment is confirmed.
+                      <div class="rounded-xl bg-gray-50 p-4">
+                        <p class="text-xs font-semibold text-gray-500">
+                          Orders checked in
+                        </p>
+                        <p
+                          class="mt-2 text-2xl font-bold tabular-nums text-ink"
+                        >
+                          {{ stats.orders_checked_in }}
+                        </p>
+                        <p class="mt-1 text-xs text-gray-500">
+                          of {{ stats.orders_total }} orders
+                        </p>
+                      </div>
+
+                      <div class="rounded-xl bg-gray-50 p-4">
+                        <p class="text-xs font-semibold text-gray-500">
+                          Remaining tickets
+                        </p>
+                        <p
+                          class="mt-2 text-2xl font-bold tabular-nums text-ink"
+                        >
+                          {{ stats.tickets_total - stats.tickets_checked_in }}
+                        </p>
+                        <p class="mt-1 text-xs text-gray-500">
+                          Not yet checked in
+                        </p>
+                      </div>
+
+                      <div class="rounded-xl bg-gray-50 p-4">
+                        <p class="text-xs font-semibold text-gray-500">
+                          Attendance
+                        </p>
+                        <p
+                          class="mt-2 text-2xl font-bold tabular-nums text-ink"
+                        >
+                          {{ stats.percent }}%
+                        </p>
+                        <div
+                          class="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-200"
+                        >
+                          <div
+                            class="h-full rounded-full bg-brand"
+                            [style.width.%]="stats.percent"
+                          ></div>
+                        </div>
+                      </div>
+                    </div>
+                  } @else if (checkInStatsError()) {
+                    <p class="mt-4 text-sm text-danger-dark" role="alert">
+                      {{ checkInStatsError() }}
                     </p>
+                  }
+                </section>
 
-                    @if (featureError()) {
-                      <p class="mt-3 text-sm text-danger-dark" role="alert">
-                        {{ featureError() }}
-                      </p>
-                    }
+                <!-- Manual and QR check-in -->
+                <section class="grid gap-4 lg:grid-cols-2">
+                  <!-- Manual check-in -->
+                  <!-- <div
+                    class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6"
+                  >
+                    <div class="flex items-center gap-3">
+                      <span
+                        class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand-dark"
+                      >
+                        <i class="fas fa-keyboard" aria-hidden="true"></i>
+                      </span>
+                      <div>
+                        <h3 class="font-semibold text-ink">Manual check-in</h3>
+                        <p class="text-xs text-gray-500">
+                          Use the booking details.
+                        </p>
+                      </div>
+                    </div>
 
-                    <div class="mt-4 flex flex-wrap justify-end gap-3">
+                    <div class="mt-5 space-y-3">
+                      <div>
+                        <label
+                          class="mb-1 block text-xs font-semibold text-gray-600"
+                        >
+                          Order ID
+                        </label>
+                        <input
+                          type="text"
+                          [value]="manualOrderId()"
+                          (input)="manualOrderId.set($any($event.target).value)"
+                          placeholder="Enter order ID"
+                          class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm focus:outline-2 focus:outline-brand"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          class="mb-1 block text-xs font-semibold text-gray-600"
+                        >
+                          Order reference
+                        </label>
+                        <input
+                          type="text"
+                          [value]="manualOrderRef()"
+                          (input)="
+                            manualOrderRef.set($any($event.target).value)
+                          "
+                          placeholder="Enter order reference"
+                          class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm focus:outline-2 focus:outline-brand"
+                        />
+                      </div>
+
                       <button
                         type="button"
-                        (click)="cancelFeatureConfirmation()"
-                        [disabled]="isStartingFeaturePayment()"
-                        class="rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-gray-50 cursor-pointer disabled:opacity-50"
+                        (click)="manualCheckIn()"
+                        [disabled]="
+                          !manualOrderId().trim() ||
+                          !manualOrderRef().trim() ||
+                          manualCheckInLoading()
+                        "
+                        class="w-full rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                       >
-                        Cancel
+                        {{
+                          manualCheckInLoading()
+                            ? "Checking in..."
+                            : "Check in guest"
+                        }}
                       </button>
+                    </div>
+                  </div> -->
+
+                  <!-- QR check-in -->
+                  <div
+                    class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6"
+                  >
+                    <div class="flex items-center gap-3">
+                      <span
+                        class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand-dark"
+                      >
+                        <i class="fas fa-qrcode" aria-hidden="true"></i>
+                      </span>
+                      <div>
+                        <h3 class="font-semibold text-ink">QR check-in</h3>
+                        <p class="text-xs text-gray-500">
+                          Scan or enter a ticket QR code.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div class="mt-5">
+                      <label
+                        class="mb-1 block text-xs font-semibold text-gray-600"
+                      >
+                        QR code
+                      </label>
+                      <input
+                        type="text"
+                        [value]="scanCode()"
+                        (input)="scanCode.set($any($event.target).value)"
+                        (keydown.enter)="scanCheckIn()"
+                        placeholder="Scan or paste QR code"
+                        class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm focus:outline-2 focus:outline-brand"
+                      />
 
                       <button
                         type="button"
-                        (click)="confirmFeaturePayment()"
-                        [disabled]="isStartingFeaturePayment()"
-                        class="rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-dark cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                        (click)="scanCheckIn()"
+                        [disabled]="!scanCode().trim() || scanCheckInLoading()"
+                        class="mt-3 w-full rounded-full border border-brand px-5 py-2.5 text-sm font-semibold text-brand-dark hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                       >
-                        @if (isStartingFeaturePayment()) {
-                          Redirecting...
-                        } @else {
-                          Continue to payment
-                          <i
-                            class="fas fa-arrow-right ml-1 text-xs"
-                            aria-hidden="true"
-                          ></i>
-                        }
+                        {{
+                          scanCheckInLoading()
+                            ? "Verifying..."
+                            : "Verify QR code"
+                        }}
                       </button>
                     </div>
                   </div>
+                </section>
+
+                <!-- Last check-in result -->
+                @if (lastCheckInResult(); as result) {
+                  <section
+                    class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6"
+                  >
+                    <div class="flex items-start gap-3">
+                      <span
+                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                        [ngClass]="
+                          result.result.toLowerCase() === 'success'
+                            ? 'bg-success/10 text-success-dark'
+                            : 'bg-danger/10 text-danger-dark'
+                        "
+                      >
+                        <i class="fas fa-check" aria-hidden="true"></i>
+                      </span>
+                      <div class="min-w-0">
+                        <h3 class="font-semibold text-ink">
+                          {{ result.message }}
+                        </h3>
+                        <p class="mt-1 text-sm text-gray-500">
+                          {{ result.guest.buyer_name }} ·
+                          {{ result.guest.order_ref }}
+                        </p>
+                        <p class="mt-1 text-xs text-gray-500">
+                          {{ result.guest.ticket_type }} ·
+                          {{ result.guest.quantity }} tickets
+                        </p>
+                      </div>
+                    </div>
+                  </section>
                 }
+
+                <!-- Guest list -->
+                <section
+                  class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6"
+                >
+                  <div class="mb-5">
+                    <h3 class="text-lg font-semibold text-ink">
+                      Guest check-in list
+                    </h3>
+                    <p class="mt-1 text-sm text-gray-500">
+                      Search bookings and review their check-in status.
+                    </p>
+                  </div>
+
+                  <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                    <input
+                      type="search"
+                      [value]="checkInSearch()"
+                      (input)="onCheckInSearch($any($event.target).value)"
+                      placeholder="Search name, email or order reference..."
+                      class="w-full rounded-xl border border-gray-300 px-4 py-2.5 text-sm focus:outline-2 focus:outline-brand"
+                    />
+
+                    <select
+                      [value]="checkInStatus()"
+                      (change)="setCheckInStatus($any($event.target).value)"
+                      class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm focus:outline-2 focus:outline-brand"
+                    >
+                      <option value="">All guests</option>
+                      <option value="checked_in">Checked in</option>
+                      <option value="not_checked_in">Not checked in</option>
+                    </select>
+                  </div>
+
+                  @if (checkInLoading()) {
+                    <div class="mt-5 space-y-3" aria-hidden="true">
+                      @for (n of [1, 2, 3]; track n) {
+                        <div
+                          class="h-20 animate-pulse rounded-xl bg-gray-100"
+                        ></div>
+                      }
+                    </div>
+                  } @else if (checkInError()) {
+                    <div class="py-10 text-center" role="alert">
+                      <p class="text-sm text-danger-dark">
+                        {{ checkInError() }}
+                      </p>
+                      <button
+                        type="button"
+                        (click)="loadCheckInGuests()"
+                        class="mt-3 text-sm font-semibold text-brand-dark hover:underline cursor-pointer"
+                      >
+                        Try again
+                      </button>
+                    </div>
+                  } @else if (checkInGuests().length === 0) {
+                    <div class="py-10 text-center">
+                      <p class="font-semibold text-ink">No matching guests</p>
+                      <p class="mt-1 text-sm text-gray-500">
+                        Guests will appear here as bookings are made.
+                      </p>
+                    </div>
+                  } @else {
+                    <ul class="mt-5 space-y-3">
+                      @for (guest of checkInGuests(); track guest.order_id) {
+                        <li class="rounded-xl border border-gray-200 p-4">
+                          <div
+                            class="flex flex-col gap-3 sm:flex-row sm:items-center"
+                          >
+                            <div class="min-w-0 flex-1">
+                              <div class="flex flex-wrap items-center gap-2">
+                                <p class="font-semibold text-ink">
+                                  {{ guest.buyer_name }}
+                                </p>
+                                @if (guest.checked_in) {
+                                  <span
+                                    class="rounded-full bg-success/10 px-2.5 py-1 text-[11px] font-semibold text-success-dark"
+                                  >
+                                    Checked in
+                                  </span>
+                                } @else {
+                                  <span
+                                    class="rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-600"
+                                  >
+                                    Not checked in
+                                  </span>
+                                }
+                              </div>
+
+                              <p class="mt-1 break-all text-sm text-gray-500">
+                                {{ guest.buyer_email }}
+                              </p>
+                              <p class="mt-1 text-xs text-gray-400">
+                                {{ guest.order_ref }} ·
+                                {{ guest.ticket_type }} ·
+                                {{ guest.quantity }}
+                                {{
+                                  guest.quantity === 1 ? "ticket" : "tickets"
+                                }}
+                              </p>
+
+                              @if (guest.checked_in && guest.checked_in_at) {
+                                <p class="mt-1 text-xs text-gray-400">
+                                  Checked in
+                                  {{
+                                    guest.checked_in_at
+                                      | date: "MMM d, y, shortTime"
+                                  }}
+                                </p>
+                              }
+                            </div>
+
+                            @if (guest.checked_in) {
+                              <button
+                                type="button"
+                                (click)="undoGuestCheckIn(guest)"
+                                [disabled]="undoingOrderId() === guest.order_id"
+                                class="shrink-0 rounded-full border border-danger/30 px-4 py-2 text-xs font-semibold text-danger-dark hover:bg-danger/5 disabled:opacity-50 cursor-pointer"
+                              >
+                                {{
+                                  undoingOrderId() === guest.order_id
+                                    ? "Undoing..."
+                                    : "Undo check-in"
+                                }}
+                              </button>
+                            }
+                          </div>
+
+                          @if (guest.attendees.length > 0) {
+                            <div class="mt-3 border-t border-gray-100 pt-3">
+                              <p
+                                class="mb-2 text-xs font-semibold text-gray-500"
+                              >
+                                Attendees ({{ guest.attendees.length }})
+                              </p>
+                              <div class="space-y-2">
+                                @for (
+                                  person of guest.attendees;
+                                  track person.uuid
+                                ) {
+                                  <div class="flex items-center gap-2 text-sm">
+                                    <span
+                                      class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand-dark"
+                                    >
+                                      {{ person.ticket_index }}
+                                    </span>
+                                    <span class="min-w-0 truncate text-ink">
+                                      {{ person.full_name }}
+                                    </span>
+                                  </div>
+                                }
+                              </div>
+                            </div>
+                          }
+                        </li>
+                      }
+                    </ul>
+
+                    <div
+                      class="mt-5 flex items-center justify-between gap-3 border-t border-gray-100 pt-4"
+                    >
+                      <p class="text-xs text-gray-500">
+                        {{ checkInTotal() }} guests · Page
+                        {{ checkInCurrentPage() }} of {{ checkInTotalPages() }}
+                      </p>
+
+                      <div class="flex gap-2">
+                        <button
+                          type="button"
+                          (click)="changeCheckInPage(-1)"
+                          [disabled]="checkInOffset() === 0"
+                          class="rounded-full border border-gray-300 px-3.5 py-2 text-xs font-semibold text-ink disabled:opacity-40 cursor-pointer"
+                        >
+                          Previous
+                        </button>
+                        <button
+                          type="button"
+                          (click)="changeCheckInPage(1)"
+                          [disabled]="
+                            checkInOffset() + checkInLimit >= checkInTotal()
+                          "
+                          class="rounded-full border border-gray-300 px-3.5 py-2 text-xs font-semibold text-ink disabled:opacity-40 cursor-pointer"
+                        >
+                          Next
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </section>
+
+                <!-- Check-in staff -->
+                <section
+                  class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6"
+                >
+                  <div class="mb-5">
+                    <h3 class="text-lg font-semibold text-ink">
+                      Check-in staff
+                    </h3>
+                    <p class="mt-1 text-sm text-gray-500">
+                      Give registered users permission to check in guests for
+                      this event.
+                    </p>
+                  </div>
+
+                  <div class="flex flex-col gap-2 sm:flex-row">
+                    <form
+                      [formGroup]="staffForm"
+                      (ngSubmit)="addCheckInStaff()"
+                      class="grid gap-3 sm:grid-cols-2"
+                    >
+                      <div>
+                        <label
+                          for="staff-full-name"
+                          class="mb-1.5 block text-xs font-semibold text-gray-600"
+                        >
+                          Full name
+                        </label>
+
+                        <input
+                          id="staff-full-name"
+                          type="text"
+                          formControlName="full_name"
+                          placeholder="Enter staff member's full name"
+                          autocomplete="name"
+                          class="w-full rounded-xl border border-gray-300 px-4 py-2.5 text-sm focus:outline-2 focus:outline-brand"
+                          [class.border-danger]="
+                            staffForm.controls.full_name.invalid &&
+                            staffForm.controls.full_name.touched
+                          "
+                        />
+
+                        @if (
+                          staffForm.controls.full_name.hasError("required") &&
+                          staffForm.controls.full_name.touched
+                        ) {
+                          <p class="mt-1 text-xs text-danger-dark">
+                            Please enter the staff member's full name.
+                          </p>
+                        } @else if (
+                          staffForm.controls.full_name.hasError("minlength") &&
+                          staffForm.controls.full_name.touched
+                        ) {
+                          <p class="mt-1 text-xs text-danger-dark">
+                            Name must be at least 2 characters.
+                          </p>
+                        }
+                      </div>
+
+                      <div>
+                        <label
+                          for="staff-email"
+                          class="mb-1.5 block text-xs font-semibold text-gray-600"
+                        >
+                          Email address
+                        </label>
+
+                        <input
+                          id="staff-email"
+                          type="email"
+                          formControlName="email"
+                          placeholder="Enter email address"
+                          autocomplete="email"
+                          class="w-full rounded-xl border border-gray-300 px-4 py-2.5 text-sm focus:outline-2 focus:outline-brand"
+                          [class.border-danger]="
+                            staffForm.controls.email.invalid &&
+                            staffForm.controls.email.touched
+                          "
+                        />
+
+                        @if (
+                          staffForm.controls.email.hasError("required") &&
+                          staffForm.controls.email.touched
+                        ) {
+                          <p class="mt-1 text-xs text-danger-dark">
+                            Please enter an email address.
+                          </p>
+                        } @else if (
+                          staffForm.controls.email.hasError("email") &&
+                          staffForm.controls.email.touched
+                        ) {
+                          <p class="mt-1 text-xs text-danger-dark">
+                            Enter a valid email address.
+                          </p>
+                        }
+                      </div>
+
+                      <div class="sm:col-span-2">
+                        <button
+                          type="submit"
+                          [disabled]="staffForm.invalid || staffAdding()"
+                          class="w-full rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto cursor-pointer"
+                        >
+                          {{
+                            staffAdding()
+                              ? "Adding staff..."
+                              : "Add check-in staff"
+                          }}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+
+                  @if (staffError()) {
+                    <p class="mt-3 text-sm text-danger-dark" role="alert">
+                      {{ staffError() }}
+                    </p>
+                  }
+
+                  @if (checkInStaffLoading()) {
+                    <div
+                      class="mt-5 h-16 animate-pulse rounded-xl bg-gray-100"
+                    ></div>
+                  } @else if (checkInStaff().length === 0) {
+                    <p class="mt-5 text-sm text-gray-500">
+                      No additional check-in staff have been added.
+                    </p>
+                  } @else {
+                    <ul class="mt-5 divide-y divide-gray-100">
+                      @for (staff of checkInStaff(); track staff.user_id) {
+                        <li class="flex items-center gap-3 py-3">
+                          <div
+                            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-bold text-brand-dark"
+                          >
+                            {{ staff.full_name.charAt(0).toUpperCase() }}
+                          </div>
+                          <div class="min-w-0 flex-1">
+                            <p class="truncate text-sm font-semibold text-ink">
+                              {{ staff.full_name }}
+                            </p>
+                            <p class="truncate text-xs text-gray-500">
+                              {{ staff.email }}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            (click)="removeCheckInStaff(staff)"
+                            class="shrink-0 rounded-full border border-gray-300 px-3 py-1.5 text-xs font-semibold text-danger-dark hover:border-danger cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                  }
+                </section>
               </div>
             }
           }

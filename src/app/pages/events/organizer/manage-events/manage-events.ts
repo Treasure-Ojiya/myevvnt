@@ -13,7 +13,7 @@ import {
   ConfirmModalData,
 } from '../../../../shared/modals/confirm-modal/confirm-modal';
 
-type StatusFilter = '' |   'published' | 'completed'  ;
+type StatusFilter = '' | 'published' | 'completed';
 
 const PAGE_SIZE = 10;
 
@@ -48,6 +48,7 @@ export class ManageEvents {
   page = signal(0);
 
   publishingId = signal<string | null>(null);
+  featuringId = signal<string | null>(null);
   deletingId = signal<string | null>(null);
 
   readonly statusOptions: { id: StatusFilter; label: string }[] = [
@@ -126,8 +127,48 @@ export class ManageEvents {
   });
 
   // =========================
-  // Edit panel state
+  // feature
   // =========================
+  askFeature(event: EventListItem): void {
+    if (event.featured || this.featuringId()) {
+      return;
+    }
+
+    this.confirm({
+      title: 'Feature this event?',
+      message: `"${event.title}" will receive additional visibility. You'll be redirected to Paystack to complete payment.`,
+      confirmLabel: 'Continue to payment',
+    }).subscribe(() => this.startFeaturePayment(event));
+  }
+
+  private startFeaturePayment(event: EventListItem): void {
+    this.featuringId.set(event.uuid);
+
+    this.organizerService.payForEvent(event.uuid).subscribe({
+      next: (response) => {
+        if (!response.authorization_url) {
+          this.featuringId.set(null);
+          this.toastService.show(
+            'Payment could not be started. Please try again.',
+            'error',
+            5000,
+          );
+          return;
+        }
+
+        window.location.assign(response.authorization_url);
+      },
+      error: (error) => {
+        console.error('Feature payment failed:', error);
+        this.toastService.show(
+          this.errorText(error, 'Could not initiate feature payment.'),
+          'error',
+          5000,
+        );
+        this.featuringId.set(null);
+      },
+    });
+  }
 
   // =========================
   // Lifecycle

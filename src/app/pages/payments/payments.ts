@@ -83,7 +83,6 @@ export class Payment {
 
   step = signal<1 | 2 | 3>(1);
 
-  // ============ Mode + sources ============
   mode = signal<'direct' | 'cart'>('direct');
   private cartItem = signal<CartItem | null>(null);
   eventFull = signal<{
@@ -423,12 +422,18 @@ export class Payment {
 
     this.getOrder()
       .pipe(
+        tap((order) => {
+          console.log('Order before Paystack:', order);
+        }),
         switchMap((order) =>
           order.is_free
             ? of({ paystack: null })
-            : this.bookingService
-                .initPaystack(order.uuid)
-                .pipe(map((paystack) => ({ paystack }))),
+            : this.bookingService.initPaystack(order.uuid).pipe(
+                tap((paystack) => {
+                  console.log('Paystack initialization response:', paystack);
+                }),
+                map((paystack) => ({ paystack })),
+              ),
         ),
       )
       .subscribe({

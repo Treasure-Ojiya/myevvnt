@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { Observable } from 'rxjs';
 import {
@@ -13,8 +13,6 @@ import {
   UpdateTicketTypeModel,
   BookedEventOrderId,
   EventBookingProperty,
-  EventCheckInRequest,
-  EventCheckInResponse,
   UpdateToFeaturedRequest,
   FeaturePaymentResponse,
   UpdateUserModel,
@@ -27,6 +25,16 @@ import {
   ResolveBankResponse,
   OrganizerDashboardSummary,
   OrganizerOrderDetails,
+  EventCheckInRequestManual,
+  EventCheckInRequestScan,
+  EventCheckInResponse,
+  EventGuestListResponse,
+  EventGuestListParams,
+  EventIdCheckInStats,
+  // EventCheckInStaff,
+  CreateEventCheckInStaffRequest,
+  CreateEventCheckInStaffResponse,
+  UndoCheckInResponse,
 } from '../../../app-model/model';
 
 @Injectable({
@@ -156,15 +164,15 @@ export class OrganizerService {
     );
   }
 
-  checkInEvent(
-    event_Id: string,
-    checkInRequest: EventCheckInRequest,
-  ): Observable<EventCheckInResponse> {
-    return this.http.post<EventCheckInResponse>(
-      `${this.baseUrl}/events/${event_Id}/checkin`,
-      checkInRequest,
-    );
-  }
+  // checkInEvent(
+  //   event_Id: string,
+  //   checkInRequest: EventCheckInRequest,
+  // ): Observable<EventCheckInResponse> {
+  //   return this.http.post<EventCheckInResponse>(
+  //     `${this.baseUrl}/events/${event_Id}/checkin`,
+  //     checkInRequest,
+  //   );
+  // }
 
   getMyProfile(): Observable<UserModel> {
     return this.http.get<UserModel>(`${this.baseUrl}/auth/me`);
@@ -202,6 +210,95 @@ export class OrganizerService {
     return this.http.patch<UpdateBankDetailsResponse>(
       `${this.baseUrl}/auth/me/bank-details`,
       request,
+    );
+  }
+  // Manual check-in using the order ID and reference.
+  manualCheckIn(
+    event_id: string,
+    request: EventCheckInRequestManual,
+  ): Observable<EventCheckInResponse> {
+    return this.http.post<EventCheckInResponse>(
+      `${this.baseUrl}/events/${event_id}/check-in/manual`,
+      request,
+    );
+  }
+
+  // QR check-in using the scanned QR code.
+  scanCheckIn(
+    event_id: string,
+    request: EventCheckInRequestScan,
+  ): Observable<EventCheckInResponse> {
+    return this.http.post<EventCheckInResponse>(
+      `${this.baseUrl}/events/${event_id}/check-in/scan`,
+      request,
+    );
+  }
+
+  // Retrieve guests, with search, status filtering and pagination.
+  getEventCheckInGuests(
+    event_id: string,
+    filters: EventGuestListParams = {},
+  ): Observable<EventGuestListResponse> {
+    let params = new HttpParams();
+
+    if (filters.q) params = params.set('q', filters.q);
+    if (filters.status) params = params.set('status', filters.status);
+    if (filters.limit !== undefined) {
+      params = params.set('limit', filters.limit);
+    }
+    if (filters.offset !== undefined) {
+      params = params.set('offset', filters.offset);
+    }
+
+    return this.http.get<EventGuestListResponse>(
+      `${this.baseUrl}/events/${event_id}/guests`,
+      { params },
+    );
+  }
+
+  // Check-in statistics.
+  getEventCheckInStats(event_id: string): Observable<EventIdCheckInStats> {
+    return this.http.get<EventIdCheckInStats>(
+      `${this.baseUrl}/events/${event_id}/check-in/stats`,
+    );
+  }
+
+  // Undo a guest/order check-in.
+  undoCheckIn(
+    event_id: string,
+    order_id: string,
+  ): Observable<UndoCheckInResponse> {
+    return this.http.post<UndoCheckInResponse>(
+      `${this.baseUrl}/events/${event_id}/checkin/${order_id}/undo`,
+      {},
+    );
+  }
+
+  // List the event's check-in staff.
+  getEventCheckInStaff(
+    event_id: string,
+  ): Observable<CreateEventCheckInStaffResponse[]> {
+    return this.http.get<CreateEventCheckInStaffResponse[]>(
+      `${this.baseUrl}/events/${event_id}/staff`,
+    );
+  }
+
+  // Add a registered user as check-in staff.
+  addEventCheckInStaff(
+    event_id: string,
+    user_id: string,
+    body: CreateEventCheckInStaffRequest,
+  ): Observable<CreateEventCheckInStaffResponse> {
+    return this.http.post<CreateEventCheckInStaffResponse>(
+      `${this.baseUrl}/events/${event_id}/staff/${user_id}`,
+      body,
+    );
+  }
+
+  // Remove a check-in staff member.
+  removeEventCheckInStaff(event_id: string, user_id: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.baseUrl}/events/${event_id}/staff/${user_id}`,
     );
   }
 }
