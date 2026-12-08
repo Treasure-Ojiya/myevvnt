@@ -22,7 +22,7 @@
     <p class="text-xs text-white/50">&copy; myevvnt. All rights reserved.</p>
   </aside>
 
-  <div class="flex flex-1 items-center justify-center px-6 py-5">
+  <div class="flex flex-1 items-center justify-center px-6">
     <div class="w-full max-w-md">
       <!-- Mobile brand (the logo is light, so it sits on a dark tile) -->
       <!-- <div class="mb-1.5 lg:hidden">
@@ -187,7 +187,7 @@
             </button>
           </p>
         </form>
-      } @else {
+      } @else {<div class="py-5">
         <form
           [formGroup]="registerForm"
           (ngSubmit)="onRegister()"
@@ -426,6 +426,7 @@
             </button>
           </p>
         </form>
+      </div>
       }
     </div>
   </div>
