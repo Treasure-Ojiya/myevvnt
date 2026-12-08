@@ -173,7 +173,19 @@ export interface UserBookedTicketAttendees {
   email: string;
   phone: string;
 }
-//////////////////////user details and functions
+
+//Contact
+export interface ContactRequest{
+  full_name: string,
+  email: string,
+  topic: string,
+  message: string,
+  website: string
+}
+
+export interface ContactResponse{
+  message:string
+}
 
 //////////////////////////////
 // Event List and Filters

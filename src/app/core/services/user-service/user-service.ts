@@ -11,6 +11,8 @@ import {
   UpdateBankDetailsRequest,
   UpdateBankDetailsResponse,
   UserRecommended,
+  ContactRequest,
+  ContactResponse
 } from '../../../app-model/model';
 import { environment } from '../../../../environments/environment';
 
@@ -71,4 +73,11 @@ export class UserService {
       `${this.baseUrl}/bookings/${orderId}/attendees`,
     );
   }
+
+contact(data: ContactRequest): Observable<ContactResponse> {
+  return this.http.post<ContactResponse>(
+    `${this.baseUrl}/contact`,
+    data
+  );
+}
 }

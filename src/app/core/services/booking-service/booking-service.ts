@@ -22,17 +22,17 @@ export class BookingService {
   }
 
   // POST /bookings/{order_id}/pay/paystack
-  initPaystack(orderId: string): Observable<PaystackInitResponse> {
+  initPaystack(order_id: string): Observable<PaystackInitResponse> {
     return this.http.post<PaystackInitResponse>(
-      `${this.baseUrl}/bookings/${orderId}/pay/paystack`,
+      `${this.baseUrl}/bookings/${order_id}/pay/paystack`,
       {},
     );
   }
 
   // POST /bookings/{order_id}/cancel
-  cancelBooking(orderId: string): Observable<BookingDetailsResponse> {
+  cancelBooking(order_id: string): Observable<BookingDetailsResponse> {
     return this.http.post<BookingDetailsResponse>(
-      `${this.baseUrl}/bookings/${orderId}/cancel`,
+      `${this.baseUrl}/bookings/${order_id}/cancel`,
       {},
     );
   }

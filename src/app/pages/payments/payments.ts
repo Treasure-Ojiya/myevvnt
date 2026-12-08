@@ -430,7 +430,14 @@ export class Payment {
             ? of({ paystack: null })
             : this.bookingService.initPaystack(order.uuid).pipe(
                 tap((paystack) => {
-                  console.log('Paystack initialization response:', paystack);
+                  console.log(
+                    '[paystack] full response:',
+                    JSON.stringify(paystack, null, 2),
+                  );
+                  console.log(
+                    '[paystack] authorization_url:',
+                    paystack.authorization_url,
+                  );
                 }),
                 map((paystack) => ({ paystack })),
               ),
@@ -454,6 +461,7 @@ export class Payment {
 
           // Keep the button locked while the browser leaves for Paystack.
           this.redirecting.set(true);
+          console.log('[redirect] would go to:', paystack.authorization_url);
           window.location.href = paystack.authorization_url;
         },
         error: (error) => {
@@ -490,12 +498,10 @@ export class Payment {
   private orderDirect(): Observable<BookingDetailsResponse> {
     const event = this.eventFull();
     const ticket = this.ticket();
-
-    if (!event || !ticket) {
+    if (!event || !ticket)
       return throwError(() => new Error('Checkout is not ready.'));
-    }
 
-    return this.bookingService.createBooking({
+    const payload = {
       event_id: event.uuid,
       ticket_type_id: ticket.uuid,
       quantity: this.quantity(),
@@ -505,7 +511,15 @@ export class Payment {
         confirm_email: a.confirmEmail,
         phone: a.phone,
       })),
-    });
+    };
+
+    console.log('[checkout] unitPrice (as displayed):', this.unitPrice());
+    console.log('[checkout] total (as displayed):', this.total());
+    console.log('[checkout] createBooking payload:', payload);
+
+    return this.bookingService
+      .createBooking(payload)
+      .pipe(tap((order) => console.log('[checkout] order response:', order)));
   }
 
   // Cart mode: save the quantity and attendees, then check the item out.
