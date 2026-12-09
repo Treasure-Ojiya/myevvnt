@@ -423,21 +423,21 @@ export class Payment {
     this.getOrder()
       .pipe(
         tap((order) => {
-          console.log('Order before Paystack:', order);
+          // console.log('Order before Paystack:', order);
         }),
         switchMap((order) =>
           order.is_free
             ? of({ paystack: null })
             : this.bookingService.initPaystack(order.uuid).pipe(
                 tap((paystack) => {
-                  console.log(
-                    '[paystack] full response:',
-                    JSON.stringify(paystack, null, 2),
-                  );
-                  console.log(
-                    '[paystack] authorization_url:',
-                    paystack.authorization_url,
-                  );
+                  // console.log(
+                  //   '[paystack] full response:',
+                  //   JSON.stringify(paystack, null, 2),
+                  // );
+                  // console.log(
+                  //   '[paystack] authorization_url:',
+                  //   paystack.authorization_url,
+                  // );
                 }),
                 map((paystack) => ({ paystack })),
               ),
@@ -461,11 +461,11 @@ export class Payment {
 
           // Keep the button locked while the browser leaves for Paystack.
           this.redirecting.set(true);
-          console.log('[redirect] would go to:', paystack.authorization_url);
+          // console.log('[redirect] would go to:', paystack.authorization_url);
           window.location.href = paystack.authorization_url;
         },
         error: (error) => {
-          console.error('Checkout failed:', error);
+          // console.error('Checkout failed:', error);
           this.isPaying.set(false);
           this.redirecting.set(false);
 
@@ -513,9 +513,9 @@ export class Payment {
       })),
     };
 
-    console.log('[checkout] unitPrice (as displayed):', this.unitPrice());
-    console.log('[checkout] total (as displayed):', this.total());
-    console.log('[checkout] createBooking payload:', payload);
+    // console.log('[checkout] unitPrice (as displayed):', this.unitPrice());
+    // console.log('[checkout] total (as displayed):', this.total());
+    // console.log('[checkout] createBooking payload:', payload);
 
     return this.bookingService
       .createBooking(payload)
