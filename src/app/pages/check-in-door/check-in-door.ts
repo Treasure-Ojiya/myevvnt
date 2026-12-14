@@ -29,6 +29,7 @@ import { OrganizerService } from '../../core/services/organizer-service/organize
 import { ToastService } from '../../core/services/toast-service/toast-service'; // adjust path
 
 type GuestFilter = 'all' | 'checked_in' | 'not_checked_in';
+type DoorTab = 'scan' | 'checked_in' | 'guests';
 
 // The door screen: type or scan a code, see the result, search the guest list.
 @Component({
@@ -46,11 +47,19 @@ export class CheckInDoor implements OnInit {
   readonly pageSize = 20;
   readonly pollMs = 5000;
 
+  readonly tabs: { id: DoorTab; label: string }[] = [
+    { id: 'scan', label: 'Scan' },
+    { id: 'checked_in', label: 'Checked in' },
+    { id: 'guests', label: 'Guests' },
+  ];
+
+  // Filter pills on the Guests tab (the Checked in tab has its own list).
   readonly filters: { id: GuestFilter; label: string }[] = [
     { id: 'all', label: 'All' },
     { id: 'not_checked_in', label: 'Not checked in' },
-    { id: 'checked_in', label: 'Checked in' },
   ];
+
+  tab = signal<DoorTab>('scan');
 
   codeInput = viewChild<ElementRef<HTMLInputElement>>('codeInput');
 
@@ -75,7 +84,6 @@ export class CheckInDoor implements OnInit {
 
   ngOnInit(): void {
     this.loadTitle();
-    this.loadGuests();
     this.startStatsPolling();
 
     this.search.valueChanges
@@ -169,6 +177,33 @@ export class CheckInDoor implements OnInit {
   }
 
   // =========================
+  // Tabs
+  // =========================
+  setTab(tab: DoorTab): void {
+    if (this.tab() === tab) return;
+
+    this.tab.set(tab);
+
+    if (tab === 'scan') {
+      this.focusCode();
+      return;
+    }
+
+    // The two list tabs share one list; the tab decides the status filter.
+    this.statusFilter.set(tab === 'checked_in' ? 'checked_in' : 'all');
+    this.loadGuests();
+  }
+
+  // Counts shown on the tabs (bookings, from the live stats).
+  tabCount(tab: DoorTab): number | null {
+    const stats = this.stats();
+    if (!stats) return null;
+    if (tab === 'checked_in') return stats.orders_checked_in;
+    if (tab === 'guests') return stats.orders_total;
+    return null;
+  }
+
+  // =========================
   // Guest list
   // =========================
   setFilter(filter: GuestFilter): void {
@@ -236,8 +271,22 @@ export class CheckInDoor implements OnInit {
   }
 
   // Replace a guest row in place after a check-in or undo.
+  // A row that no longer fits the open filter leaves the list.
   private applyGuest(guest: EventGuestCheckIn | undefined): void {
     if (!guest) return;
+
+    const filter = this.statusFilter();
+    const leaves =
+      (filter === 'checked_in' && !guest.checked_in) ||
+      (filter === 'not_checked_in' && guest.checked_in);
+
+    if (leaves && this.guests().some((g) => g.order_id === guest.order_id)) {
+      this.guests.update((list) =>
+        list.filter((g) => g.order_id !== guest.order_id),
+      );
+      this.total.update((t) => Math.max(0, t - 1));
+      return;
+    }
 
     this.guests.update((list) =>
       list.map((g) => (g.order_id === guest.order_id ? guest : g)),

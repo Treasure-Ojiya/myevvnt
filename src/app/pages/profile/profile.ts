@@ -1,9 +1,15 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { DatePipe as AngularDatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { DatePipe } from '../../shared/pipes/date-pipe';
 import { UserService } from '../../core/services/user-service/user-service';
-import { UserBookedTicketResponse, UserModel } from '../../app-model/model';
+import { OrganizerService } from '../../core/services/organizer-service/organizer-service'; // adjust path
+import {
+  UserBookedTicketResponse,
+  UserModel,
+  ValidateStaffAcceptTokenResponse,
+} from '../../app-model/model';
 import { ProfileModal } from '../../shared/modals/profile-modal/profile-modal';
 
 /** What the template shows for one booking. */
@@ -28,12 +34,13 @@ interface StatusOption {
 
 @Component({
   selector: 'app-profile',
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, AngularDatePipe, RouterLink],
   templateUrl: './profile.html',
   styleUrl: './profile.css',
 })
 export class Profile implements OnInit {
   private userService = inject(UserService);
+  private organizerService = inject(OrganizerService);
   private router = inject(Router);
   private dialog = inject(MatDialog);
 
@@ -50,6 +57,9 @@ export class Profile implements OnInit {
   bookingsError = signal('');
 
   statusFilter = signal('all');
+
+  // Events this user checks guests in for. Empty for everyone else.
+  staffEvents = signal<ValidateStaffAcceptTokenResponse[]>([]);
 
   // One pill per status found in the bookings, each with a count.
   statusOptions = computed<StatusOption[]>(() => {
@@ -93,6 +103,15 @@ export class Profile implements OnInit {
   ngOnInit(): void {
     this.userDetails();
     this.loadBookings();
+    this.loadStaffEvents();
+  }
+
+  // Quietly ignored on failure: the section just stays hidden.
+  private loadStaffEvents(): void {
+    this.organizerService.getMyStaffEvents().subscribe({
+      next: (events) => this.staffEvents.set(events),
+      error: () => {},
+    });
   }
 
   // =========================
