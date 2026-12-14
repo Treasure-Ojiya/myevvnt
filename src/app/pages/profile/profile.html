@@ -8,25 +8,12 @@
     ></div>
 
     <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-      <div class="-mt-12 flex items-end justify-between gap-4 sm:-mt-14">
-        <!-- Avatar -->
-        <div
-          class="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-brand-soft text-3xl font-bold text-brand ring-4 ring-surface sm:h-28 sm:w-28"
-          aria-hidden="true"
-        >
-          {{ createInitials() }}
-        </div>
-
-        <!-- Edit: text on desktop, pen icon on mobile -->
-        <button
-          type="button"
-          (click)="openEditProfile()"
-          aria-label="Edit profile"
-          class="mb-1 inline-flex h-10 w-10 items-center justify-center gap-2 rounded-full border border-gray-300 bg-white text-sm font-semibold text-ink transition-colors cursor-pointer hover:border-brand hover:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:w-auto sm:px-5"
-        >
-          <i class="fas fa-pen text-xs" aria-hidden="true"></i>
-          <span class="hidden sm:inline">Edit profile</span>
-        </button>
+      <!-- Avatar -->
+      <div
+        class="-mt-12 flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-brand-soft text-3xl font-bold text-brand ring-4 ring-surface sm:-mt-14 sm:h-28 sm:w-28"
+        aria-hidden="true"
+      >
+        {{ createInitials() }}
       </div>
 
       <!-- Name -->
@@ -59,321 +46,538 @@
 
   <!-- ═════════ Content ═════════ -->
   <main class="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:px-8">
-    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-      <!-- Account details -->
-      <div class="min-w-0 space-y-6 lg:sticky lg:top-6">
-        <aside class="min-w-0 rounded-2xl border border-gray-200 bg-white p-6">
-          <h2
-            class="text-sm font-semibold uppercase tracking-wide text-gray-500"
-          >
-            Account
-          </h2>
-
-          @if (user(); as u) {
-            <dl class="mt-4 space-y-4">
-              <div class="flex items-start gap-3">
-                <span
-                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
-                  aria-hidden="true"
-                >
-                  <i class="fas fa-envelope text-sm"></i>
-                </span>
-                <div class="min-w-0">
-                  <dt class="text-xs text-gray-500">Email</dt>
-                  <dd class="truncate text-sm font-medium text-ink">
-                    {{ u.email }}
-                  </dd>
-                </div>
-              </div>
-
-              <div class="flex items-start gap-3">
-                <span
-                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
-                  aria-hidden="true"
-                >
-                  <i class="fas fa-phone text-sm"></i>
-                </span>
-                <div class="min-w-0">
-                  <dt class="text-xs text-gray-500">Phone</dt>
-                  <dd class="truncate text-sm font-medium text-ink">
-                    {{ u.phone || "Not added" }}
-                  </dd>
-                </div>
-              </div>
-
-              <div class="flex items-start gap-3">
-                <span
-                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
-                  aria-hidden="true"
-                >
-                  <i class="fas fa-map-marker-alt text-sm"></i>
-                </span>
-                <div class="min-w-0">
-                  <dt class="text-xs text-gray-500">Location</dt>
-                  <dd class="truncate text-sm font-medium text-ink">
-                    {{ location }}
-                  </dd>
-                </div>
-              </div>
-
-              @if (u.created_at) {
-                <div class="flex items-start gap-3">
-                  <span
-                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
-                    aria-hidden="true"
-                  >
-                    <i class="fas fa-calendar-alt text-sm"></i>
-                  </span>
-                  <div class="min-w-0">
-                    <dt class="text-xs text-gray-500">Account Opened</dt>
-                    <dd class="text-sm font-medium text-ink">
-                      {{ u.created_at | dateFormat: "short" }}
-                    </dd>
-                  </div>
-                </div>
-              }
-            </dl>
-          } @else {
-            <div class="mt-4 space-y-4" aria-hidden="true">
-              @for (n of [1, 2, 3]; track n) {
-                <div class="h-9 animate-pulse rounded-lg bg-gray-200"></div>
-              }
-            </div>
-          }
-        </aside>
-
-        <!-- Check-in staff: only shown if this user was invited as staff -->
-        @if (staffEvents().length > 0) {
-          <aside
-            class="min-w-0 rounded-2xl border border-gray-200 bg-white p-6"
-            aria-labelledby="staff-title"
-          >
-            <h2
-              id="staff-title"
-              class="text-sm font-semibold uppercase tracking-wide text-gray-500"
+    <div
+      class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]"
+    >
+      <!-- Sections: a list on phones, tabs on the left on desktop -->
+      <nav
+        aria-label="Profile sections"
+        class="min-w-0 lg:sticky lg:top-6"
+        [class]="section() ? 'hidden lg:block' : 'block'"
+      >
+        <ul
+          class="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-200 bg-white"
+        >
+          <li>
+            <button
+              type="button"
+              (click)="openSection('details')"
+              [attr.aria-current]="current() === 'details' ? 'page' : null"
+              class="flex w-full items-center gap-3 px-4 py-4 text-left transition-colors cursor-pointer hover:bg-gray-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+              [class]="current() === 'details' ? 'lg:bg-brand-soft' : ''"
             >
-              Check-in staff
-            </h2>
-            <p class="mt-1 text-xs text-gray-500">
-              Events you check guests in for.
-            </p>
+              <span
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
+                aria-hidden="true"
+              >
+                <i class="fas fa-user text-sm"></i>
+              </span>
+              <span class="min-w-0 flex-1 text-sm font-semibold text-ink">
+                Account details
+              </span>
+              <i
+                class="fas fa-chevron-right shrink-0 text-xs text-gray-400"
+                aria-hidden="true"
+              ></i>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              (click)="openSection('bookings')"
+              [attr.aria-current]="current() === 'bookings' ? 'page' : null"
+              class="flex w-full items-center gap-3 px-4 py-4 text-left transition-colors cursor-pointer hover:bg-gray-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+              [class]="current() === 'bookings' ? 'lg:bg-brand-soft' : ''"
+            >
+              <span
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
+                aria-hidden="true"
+              >
+                <i class="fas fa-ticket-alt text-sm"></i>
+              </span>
+              <span class="min-w-0 flex-1 text-sm font-semibold text-ink">
+                My bookings
+              </span>
+              <span class="text-xs font-semibold tabular-nums text-gray-400">
+                {{ bookings().length }}
+              </span>
+              <i
+                class="fas fa-chevron-right shrink-0 text-xs text-gray-400"
+                aria-hidden="true"
+              ></i>
+            </button>
+          </li>
+          @if (showCheckIn()) {
+            <li>
+              <button
+                type="button"
+                (click)="openSection('check-in')"
+                [attr.aria-current]="current() === 'check-in' ? 'page' : null"
+                class="flex w-full items-center gap-3 px-4 py-4 text-left transition-colors cursor-pointer hover:bg-gray-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+                [class]="current() === 'check-in' ? 'lg:bg-brand-soft' : ''"
+              >
+                <span
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
+                  aria-hidden="true"
+                >
+                  <i class="fas fa-clipboard-check text-sm"></i>
+                </span>
+                <span class="min-w-0 flex-1 text-sm font-semibold text-ink">
+                  Check-in
+                </span>
+                <span class="text-xs font-semibold tabular-nums text-gray-400">
+                  {{ staffEvents().length }}
+                </span>
+                <i
+                  class="fas fa-chevron-right shrink-0 text-xs text-gray-400"
+                  aria-hidden="true"
+                ></i>
+              </button>
+            </li>
+          }
+        </ul>
+      </nav>
 
-            <ul class="mt-4 space-y-2">
-              @for (e of staffEvents(); track e.event_id) {
-                <li>
-                  <a
-                    [routerLink]="['/check-in', e.event_id]"
-                    class="flex items-center gap-3 rounded-xl border border-gray-200 p-3 transition-colors hover:border-brand"
-                  >
+      <!-- Open section -->
+      <section
+        class="min-w-0"
+        [class]="section() ? 'block' : 'hidden lg:block'"
+      >
+        <!-- Phone: back to the list -->
+        <button
+          type="button"
+          (click)="closeSection()"
+          class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 transition-colors cursor-pointer hover:text-ink lg:hidden"
+        >
+          <i class="fas fa-chevron-left text-xs" aria-hidden="true"></i>
+          Profile
+        </button>
+
+        @switch (current()) {
+          <!-- ───────── Details ───────── -->
+          @case ("details") {
+            <div class="rounded-2xl border border-gray-200 bg-white p-6">
+              <div class="flex items-center justify-between gap-4">
+                <h2 class="text-xl font-bold text-ink">Account details</h2>
+                <button
+                  type="button"
+                  (click)="openEditProfile()"
+                  [disabled]="!user()"
+                  class="inline-flex items-center gap-2 rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-ink transition-colors cursor-pointer hover:border-brand hover:text-brand-dark disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                >
+                  <i class="fas fa-pen text-xs" aria-hidden="true"></i>
+                  Edit
+                </button>
+              </div>
+
+              @if (user(); as u) {
+                <dl class="mt-5 space-y-4">
+                  <div class="flex items-start gap-3">
                     <span
                       class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
                       aria-hidden="true"
                     >
-                      <i class="fas fa-clipboard-check text-sm"></i>
+                      <i class="fas fa-user text-sm"></i>
                     </span>
-                    <span class="min-w-0 flex-1">
-                      <span
-                        class="block truncate text-sm font-semibold text-ink"
-                      >
-                        {{ e.title }}
-                      </span>
-                      <span class="block truncate text-xs text-gray-500">
-                        {{ e.event_date | date: "EEE, MMM d" }} ·
-                        {{ e.location }}
-                      </span>
-                    </span>
-                    <i
-                      class="fas fa-chevron-right shrink-0 text-xs text-gray-400"
+                    <div class="min-w-0">
+                      <dt class="text-xs text-gray-500">Name</dt>
+                      <dd class="truncate text-sm font-medium text-ink">
+                        {{ fullName() }}
+                      </dd>
+                    </div>
+                  </div>
+
+                  <div class="flex items-start gap-3">
+                    <span
+                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
                       aria-hidden="true"
-                    ></i>
-                  </a>
-                </li>
+                    >
+                      <i class="fas fa-envelope text-sm"></i>
+                    </span>
+                    <div class="min-w-0">
+                      <dt class="text-xs text-gray-500">Email</dt>
+                      <dd class="truncate text-sm font-medium text-ink">
+                        {{ u.email }}
+                      </dd>
+                    </div>
+                  </div>
+
+                  <div class="flex items-start gap-3">
+                    <span
+                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
+                      aria-hidden="true"
+                    >
+                      <i class="fas fa-phone text-sm"></i>
+                    </span>
+                    <div class="min-w-0">
+                      <dt class="text-xs text-gray-500">Phone</dt>
+                      <dd class="truncate text-sm font-medium text-ink">
+                        {{ u.phone || "Not added" }}
+                      </dd>
+                    </div>
+                  </div>
+
+                  <div class="flex items-start gap-3">
+                    <span
+                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
+                      aria-hidden="true"
+                    >
+                      <i class="fas fa-map-marker-alt text-sm"></i>
+                    </span>
+                    <div class="min-w-0">
+                      <dt class="text-xs text-gray-500">Location</dt>
+                      <dd class="truncate text-sm font-medium text-ink">
+                        {{ location }}
+                      </dd>
+                    </div>
+                  </div>
+
+                  @if (u.created_at) {
+                    <div class="flex items-start gap-3">
+                      <span
+                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand"
+                        aria-hidden="true"
+                      >
+                        <i class="fas fa-calendar-alt text-sm"></i>
+                      </span>
+                      <div class="min-w-0">
+                        <dt class="text-xs text-gray-500">Account Opened</dt>
+                        <dd class="text-sm font-medium text-ink">
+                          {{ u.created_at | dateFormat: "short" }}
+                        </dd>
+                      </div>
+                    </div>
+                  }
+                </dl>
+              } @else {
+                <div class="mt-5 space-y-4" aria-hidden="true">
+                  @for (n of [1, 2, 3, 4]; track n) {
+                    <div class="h-9 animate-pulse rounded-lg bg-gray-200"></div>
+                  }
+                </div>
               }
-            </ul>
-          </aside>
-        }
-      </div>
-
-      <!-- Bookings -->
-      <section class="min-w-0 lg:col-span-2" aria-labelledby="bookings-title">
-        <div class="mb-4 flex items-baseline justify-between gap-4">
-          <h2 id="bookings-title" class="text-xl font-bold text-ink">
-            My bookings
-          </h2>
-
-          @if (
-            !bookingsLoading() && !bookingsError() && bookingList().length > 0
-          ) {
-            <p class="text-sm text-gray-500">
-              {{ bookingList().length }}
-              {{ bookingList().length === 1 ? "booking" : "bookings" }}
-            </p>
-          }
-        </div>
-
-        @if (
-          !bookingsLoading() && !bookingsError() && statusOptions().length > 2
-        ) {
-          <div
-            class="mb-4 flex flex-wrap gap-2"
-            role="group"
-            aria-label="Filter bookings by status"
-          >
-            @for (option of statusOptions(); track option.id) {
-              <button
-                type="button"
-                (click)="setStatus(option.id)"
-                [attr.aria-pressed]="statusFilter() === option.id"
-                class="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition-colors cursor-pointer"
-                [class]="
-                  statusFilter() === option.id
-                    ? 'border-brand-dark bg-brand-dark font-medium text-white'
-                    : 'border-gray-300 bg-white text-ink hover:border-brand-dark'
-                "
-              >
-                {{ option.label }}
-                <span
-                  class="rounded-full px-1.5 text-xs font-semibold tabular-nums"
-                  [class]="
-                    statusFilter() === option.id
-                      ? 'bg-white/20 text-white'
-                      : 'bg-gray-100 text-gray-600'
-                  "
-                  >{{ option.count }}</span
-                >
-              </button>
-            }
-          </div>
-        }
-
-        @if (bookingsLoading()) {
-          <div class="space-y-3" aria-hidden="true">
-            @for (n of [1, 2, 3]; track n) {
-              <div class="h-28 animate-pulse rounded-2xl bg-gray-200"></div>
-            }
-          </div>
-        } @else if (bookingsError()) {
-          <div
-            class="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-12 text-center"
-            role="alert"
-          >
-            <p class="font-semibold text-ink">{{ bookingsError() }}</p>
-            <button
-              type="button"
-              (click)="loadBookings()"
-              class="mt-4 rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-dark cursor-pointer"
-            >
-              Try again
-            </button>
-          </div>
-        } @else if (bookings().length > 0 && bookingList().length === 0) {
-          <div
-            class="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-12 text-center"
-          >
-            <p class="font-semibold text-ink">No bookings with this status</p>
-            <button
-              type="button"
-              (click)="setStatus('all')"
-              class="mt-4 rounded-full border border-gray-300 px-5 py-2 text-sm font-semibold text-ink transition-colors hover:border-brand-dark cursor-pointer"
-            >
-              Show all bookings
-            </button>
-          </div>
-        } @else if (bookingList().length === 0) {
-          <div
-            class="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-14 text-center"
-          >
-            <div
-              class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-brand-dark"
-              aria-hidden="true"
-            >
-              <i class="fas fa-ticket-alt"></i>
             </div>
-            <p class="mt-4 font-semibold text-ink">No bookings yet</p>
-            <p class="mt-1 text-sm text-gray-500">
-              When you book an event, it will show up here.
-            </p>
-            <a
-              routerLink="/explore"
-              class="mt-5 inline-flex rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-dark cursor-pointer"
-            >
-              Explore events
-            </a>
-          </div>
-        } @else {
-          <ul class="space-y-3">
-            @for (b of bookingList(); track b.raw.uuid) {
-              <li class="min-w-0">
+          }
+
+          <!-- ───────── Bookings ───────── -->
+          @case ("bookings") {
+            <div class="mb-4 flex items-baseline justify-between gap-4">
+              <h2 class="text-xl font-bold text-ink">My bookings</h2>
+
+              @if (
+                !bookingsLoading() &&
+                !bookingsError() &&
+                bookingList().length > 0
+              ) {
+                <p class="text-sm text-gray-500">
+                  {{ bookingList().length }}
+                  {{ bookingList().length === 1 ? "booking" : "bookings" }}
+                </p>
+              }
+            </div>
+
+            @if (
+              !bookingsLoading() &&
+              !bookingsError() &&
+              statusOptions().length > 2
+            ) {
+              <div
+                class="mb-4 flex flex-wrap gap-2"
+                role="group"
+                aria-label="Filter bookings by status"
+              >
+                @for (option of statusOptions(); track option.id) {
+                  <button
+                    type="button"
+                    (click)="setStatus(option.id)"
+                    [attr.aria-pressed]="statusFilter() === option.id"
+                    class="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition-colors cursor-pointer"
+                    [class]="
+                      statusFilter() === option.id
+                        ? 'border-brand-dark bg-brand-dark font-medium text-white'
+                        : 'border-gray-300 bg-white text-ink hover:border-brand-dark'
+                    "
+                  >
+                    {{ option.label }}
+                    <span
+                      class="rounded-full px-1.5 text-xs font-semibold tabular-nums"
+                      [class]="
+                        statusFilter() === option.id
+                          ? 'bg-white/20 text-white'
+                          : 'bg-gray-100 text-gray-600'
+                      "
+                      >{{ option.count }}</span
+                    >
+                  </button>
+                }
+              </div>
+            }
+
+            @if (bookingsLoading()) {
+              <div class="space-y-3" aria-hidden="true">
+                @for (n of [1, 2, 3]; track n) {
+                  <div class="h-28 animate-pulse rounded-2xl bg-gray-200"></div>
+                }
+              </div>
+            } @else if (bookingsError()) {
+              <div
+                class="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-12 text-center"
+                role="alert"
+              >
+                <p class="font-semibold text-ink">{{ bookingsError() }}</p>
                 <button
                   type="button"
-                  (click)="goToBooking(b.raw)"
-                  class="flex w-full min-w-0 items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3 text-left sm:gap-4 sm:p-4 transition-colors cursor-pointer hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                  [class.opacity-70]="b.isPast"
+                  (click)="loadBookings()"
+                  class="mt-4 rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-dark cursor-pointer"
                 >
-                  <!-- Date tile -->
-                  <div
-                    class="w-16 shrink-0 rounded-xl bg-ink py-2.5 text-center text-white"
-                  >
-                    <p class="text-xs font-medium text-white/70">
-                      {{ month(b.date) }}
-                    </p>
-                    <p class="mt-0.5 text-2xl font-bold leading-none">
-                      {{ day(b.date) }}
-                    </p>
-                  </div>
-
-                  <div class="min-w-0 flex-1">
-                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <h3 class="truncate font-bold text-ink">{{ b.title }}</h3>
-                      @if (b.status) {
-                        <span
-                          class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                          [class]="statusClasses(b.status)"
-                        >
-                          {{ statusLabel(b.status) }}
-                        </span>
-                      }
-                    </div>
-
-                    <p class="mt-0.5 truncate text-sm text-gray-500">
-                      {{ b.location }}
-                      @if (b.location) {
-                        <span class="mx-1.5 text-gray-300" aria-hidden="true"
-                          >|</span
-                        >
-                      }
-                      {{ b.quantity }}
-                      {{ b.quantity === 1 ? "ticket" : "tickets" }}
-                      <span class="mx-1.5 text-gray-300" aria-hidden="true"
-                        >|</span
-                      >
-                      {{ b.isFree ? "Free" : formatAmount(b.total) }}
-                    </p>
-
-                    @if (b.isPast) {
-                      <p class="mt-1 text-xs font-medium text-gray-500">
-                        Event has passed
-                      </p>
-                    }
-                  </div>
-
-                  @if (b.image) {
-                    <img
-                      [src]="b.image"
-                      alt=""
-                      loading="lazy"
-                      class="hidden h-20 w-24 shrink-0 rounded-xl bg-gray-100 object-cover sm:block"
-                    />
-                  }
-
-                  <i
-                    class="fas fa-chevron-right shrink-0 text-xs text-gray-400"
-                    aria-hidden="true"
-                  ></i>
+                  Try again
                 </button>
-              </li>
+              </div>
+            } @else if (bookings().length > 0 && bookingList().length === 0) {
+              <div
+                class="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-12 text-center"
+              >
+                <p class="font-semibold text-ink">
+                  No bookings with this status
+                </p>
+                <button
+                  type="button"
+                  (click)="setStatus('all')"
+                  class="mt-4 rounded-full border border-gray-300 px-5 py-2 text-sm font-semibold text-ink transition-colors hover:border-brand-dark cursor-pointer"
+                >
+                  Show all bookings
+                </button>
+              </div>
+            } @else if (bookingList().length === 0) {
+              <div
+                class="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-14 text-center"
+              >
+                <div
+                  class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-brand-dark"
+                  aria-hidden="true"
+                >
+                  <i class="fas fa-ticket-alt"></i>
+                </div>
+                <p class="mt-4 font-semibold text-ink">No bookings yet</p>
+                <p class="mt-1 text-sm text-gray-500">
+                  When you book an event, it will show up here.
+                </p>
+                <a
+                  routerLink="/explore"
+                  class="mt-5 inline-flex rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-dark cursor-pointer"
+                >
+                  Explore events
+                </a>
+              </div>
+            } @else {
+              <ul class="space-y-3">
+                @for (b of pagedBookings(); track b.raw.uuid) {
+                  <li class="min-w-0">
+                    <button
+                      type="button"
+                      (click)="goToBooking(b.raw)"
+                      class="flex w-full min-w-0 items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3 text-left sm:gap-4 sm:p-4 transition-colors cursor-pointer hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                      [class.opacity-70]="b.isPast"
+                    >
+                      <!-- Date tile -->
+                      <div
+                        class="w-16 shrink-0 rounded-xl bg-ink py-2.5 text-center text-white"
+                      >
+                        <p class="text-xs font-medium text-white/70">
+                          {{ month(b.date) }}
+                        </p>
+                        <p class="mt-0.5 text-2xl font-bold leading-none">
+                          {{ day(b.date) }}
+                        </p>
+                      </div>
+
+                      <div class="min-w-0 flex-1">
+                        <div
+                          class="flex flex-wrap items-center gap-x-2 gap-y-1"
+                        >
+                          <h3 class="truncate font-bold text-ink">
+                            {{ b.title }}
+                          </h3>
+                          @if (b.status) {
+                            <span
+                              class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                              [class]="statusClasses(b.status)"
+                            >
+                              {{ statusLabel(b.status) }}
+                            </span>
+                          }
+                        </div>
+
+                        <p class="mt-0.5 truncate text-sm text-gray-500">
+                          {{ b.location }}
+                          @if (b.location) {
+                            <span
+                              class="mx-1.5 text-gray-300"
+                              aria-hidden="true"
+                              >|</span
+                            >
+                          }
+                          {{ b.quantity }}
+                          {{ b.quantity === 1 ? "ticket" : "tickets" }}
+                          <span class="mx-1.5 text-gray-300" aria-hidden="true"
+                            >|</span
+                          >
+                          {{ b.isFree ? "Free" : formatAmount(b.total) }}
+                        </p>
+
+                        @if (b.isPast) {
+                          <p class="mt-1 text-xs font-medium text-gray-500">
+                            Event has passed
+                          </p>
+                        }
+                      </div>
+
+                      @if (b.image) {
+                        <img
+                          [src]="b.image"
+                          alt=""
+                          loading="lazy"
+                          class="hidden h-20 w-24 shrink-0 rounded-xl bg-gray-100 object-cover sm:block"
+                        />
+                      }
+
+                      <i
+                        class="fas fa-chevron-right shrink-0 text-xs text-gray-400"
+                        aria-hidden="true"
+                      ></i>
+                    </button>
+                  </li>
+                }
+              </ul>
+
+              @if (bookingPages() > 1) {
+                <nav
+                  class="mt-4 flex items-center justify-between gap-3"
+                  aria-label="Bookings pages"
+                >
+                  <button
+                    type="button"
+                    (click)="goToBookingsPage(currentBookingsPage() - 1)"
+                    [disabled]="currentBookingsPage() <= 1"
+                    class="rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-ink transition-colors cursor-pointer hover:border-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Previous
+                  </button>
+                  <p class="text-sm text-gray-500">
+                    Page {{ currentBookingsPage() }} of {{ bookingPages() }}
+                  </p>
+                  <button
+                    type="button"
+                    (click)="goToBookingsPage(currentBookingsPage() + 1)"
+                    [disabled]="currentBookingsPage() >= bookingPages()"
+                    class="rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-ink transition-colors cursor-pointer hover:border-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </nav>
+              }
             }
-          </ul>
+          }
+
+          <!-- ───────── Check-in ───────── -->
+          @case ("check-in") {
+            <div class="mb-4">
+              <h2 class="text-xl font-bold text-ink">Check-in</h2>
+              <p class="mt-1 text-sm text-gray-500">
+                Events you check guests in for.
+              </p>
+            </div>
+
+            @if (staffLoading()) {
+              <div class="space-y-3" aria-hidden="true">
+                @for (n of [1, 2]; track n) {
+                  <div class="h-20 animate-pulse rounded-2xl bg-gray-200"></div>
+                }
+              </div>
+            } @else if (staffEvents().length === 0) {
+              <div
+                class="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-14 text-center"
+              >
+                <div
+                  class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-brand-dark"
+                  aria-hidden="true"
+                >
+                  <i class="fas fa-clipboard-check"></i>
+                </div>
+                <p class="mt-4 font-semibold text-ink">No check-in events</p>
+                <p class="mx-auto mt-1 max-w-sm text-sm text-gray-500">
+                  When an organizer invites you, open the link in your invite
+                  email and accept it. The event will show up here.
+                </p>
+              </div>
+            } @else {
+              <ul class="space-y-3">
+                @for (e of pagedStaffEvents(); track e.event_id) {
+                  <li>
+                    <a
+                      [routerLink]="['/check-in', e.event_id]"
+                      class="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3 transition-colors hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:gap-4 sm:p-4"
+                    >
+                      <div
+                        class="w-16 shrink-0 rounded-xl bg-ink py-2.5 text-center text-white"
+                      >
+                        <p class="text-xs font-medium text-white/70">
+                          {{ month(e.event_date) }}
+                        </p>
+                        <p class="mt-0.5 text-2xl font-bold leading-none">
+                          {{ day(e.event_date) }}
+                        </p>
+                      </div>
+
+                      <div class="min-w-0 flex-1">
+                        <h3 class="truncate font-bold text-ink">
+                          {{ e.title }}
+                        </h3>
+                        <p class="mt-0.5 truncate text-sm text-gray-500">
+                          {{ e.location }}
+                        </p>
+                        <p class="text-xs text-gray-400">
+                          {{ e.event_date | date: "EEE, MMM d, y, shortTime" }}
+                        </p>
+                      </div>
+
+                      <i
+                        class="fas fa-chevron-right shrink-0 text-xs text-gray-400"
+                        aria-hidden="true"
+                      ></i>
+                    </a>
+                  </li>
+                }
+              </ul>
+
+              @if (staffPages() > 1) {
+                <nav
+                  class="mt-4 flex items-center justify-between gap-3"
+                  aria-label="Check-in events pages"
+                >
+                  <button
+                    type="button"
+                    (click)="goToStaffPage(currentStaffPage() - 1)"
+                    [disabled]="currentStaffPage() <= 1"
+                    class="rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-ink transition-colors cursor-pointer hover:border-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Previous
+                  </button>
+                  <p class="text-sm text-gray-500">
+                    Page {{ currentStaffPage() }} of {{ staffPages() }}
+                  </p>
+                  <button
+                    type="button"
+                    (click)="goToStaffPage(currentStaffPage() + 1)"
+                    [disabled]="currentStaffPage() >= staffPages()"
+                    class="rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-ink transition-colors cursor-pointer hover:border-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </nav>
+              }
+            }
+          }
         }
       </section>
     </div>

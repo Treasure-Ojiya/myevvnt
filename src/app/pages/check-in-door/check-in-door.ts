@@ -11,7 +11,7 @@ import {
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   catchError,
   debounceTime,
@@ -39,6 +39,7 @@ type DoorTab = 'scan' | 'checked_in' | 'guests';
 })
 export class CheckInDoor implements OnInit {
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private organizerService = inject(OrganizerService);
   private toastService = inject(ToastService);
   private destroyRef = inject(DestroyRef);
@@ -64,6 +65,11 @@ export class CheckInDoor implements OnInit {
   codeInput = viewChild<ElementRef<HTMLInputElement>>('codeInput');
 
   eventTitle = signal('');
+
+  // Only people added as staff can leave (hosts and admins just view).
+  isStaff = signal(false);
+  confirmingLeave = signal(false);
+  leaving = signal(false);
   stats = signal<EventIdCheckInStats | null>(null);
 
   code = new FormControl('', { nonNullable: true });
@@ -102,7 +108,10 @@ export class CheckInDoor implements OnInit {
     this.organizerService.getMyStaffEvents().subscribe({
       next: (events) => {
         const match = events.find((e) => e.event_id === this.eventId);
-        if (match) this.eventTitle.set(match.title);
+        if (match) {
+          this.eventTitle.set(match.title);
+          this.isStaff.set(true);
+        }
       },
       error: () => {}, // title is cosmetic (hosts/admins may not be staff)
     });
@@ -174,6 +183,35 @@ export class CheckInDoor implements OnInit {
 
   private focusCode(): void {
     setTimeout(() => this.codeInput()?.nativeElement.focus());
+  }
+
+  // =========================
+  // Leave this event (staff only)
+  // =========================
+  leaveEvent(): void {
+    if (this.leaving()) {
+      return;
+    }
+
+    this.leaving.set(true);
+
+    this.organizerService.leaveEvent(this.eventId).subscribe({
+      next: () => {
+        this.toastService.show('You left this event.', 'success');
+        this.router.navigate(['/profile'], {
+          queryParams: { tab: 'check-in' },
+        });
+      },
+      error: (error) => {
+        this.leaving.set(false);
+        this.confirmingLeave.set(false);
+        this.toastService.show(
+          this.errorText(error, 'Could not leave this event. Try again.'),
+          'error',
+          5000,
+        );
+      },
+    });
   }
 
   // =========================

@@ -31,7 +31,7 @@ import {
   EventGuestListResponse,
   EventGuestListParams,
   EventIdCheckInStats,
-  // EventCheckInStaff,
+  EventCheckInStaff,
   CreateEventCheckInStaffRequest,
   CreateEventCheckInStaffResponse,
   GetStaffTokenResponse,
@@ -303,6 +303,21 @@ export class OrganizerService {
   ): Observable<void> {
     return this.http.delete<void>(
       `${this.baseUrl}/events/${event_id}/staff/invites/${invite_id}`,
+    );
+  }
+
+  getAcceptedStaffInvites(event_id: string): Observable<EventCheckInStaff[]> {
+    return this.http.get<EventCheckInStaff[]>(
+      `${this.baseUrl}/events/${event_id}/staff`,
+    );
+  }
+
+  removeStaff(
+    event_id: string,
+    user_id: string,
+  ): Observable<{ message?: string }> {
+    return this.http.delete<{ message?: string }>(
+      `${this.baseUrl}/events/${event_id}/staff/${user_id}`,
     );
   }
 

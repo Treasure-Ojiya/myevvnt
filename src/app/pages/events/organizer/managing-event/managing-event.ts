@@ -21,6 +21,7 @@ import {
   EventIdCheckInStats,
   CreateEventCheckInStaffRequest,
   CreateEventCheckInStaffResponse,
+  EventCheckInStaff,
 } from '../../../../app-model/model';
 import { ExploreService } from '../../../../core/services/explore-service/explore-service';
 import { OrganizerService } from '../../../../core/services/organizer-service/organizer-service';
@@ -204,6 +205,13 @@ export class ManagingEvent implements OnInit {
   checkInLoading = signal(false);
   checkInStatsLoading = signal(false);
   checkInStaffLoading = signal(false);
+
+  // Staff who already accepted (the "Team" list), with remove.
+  acceptedStaff = signal<EventCheckInStaff[]>([]);
+  acceptedStaffLoading = signal(false);
+  acceptedStaffError = signal('');
+  confirmingStaffId = signal<string | null>(null);
+  removingStaffId = signal<string | null>(null);
 
   checkInError = signal('');
   checkInStatsError = signal('');
@@ -462,6 +470,7 @@ export class ManagingEvent implements OnInit {
     this.loadCheckInStats();
     this.loadCheckInGuests();
     this.loadCheckInStaff();
+    this.loadAcceptedStaff();
   }
 
   loadCheckInStats(): void {
@@ -638,6 +647,59 @@ export class ManagingEvent implements OnInit {
           this.errorText(error, 'Could not load staff invites.'),
         );
         this.checkInStaffLoading.set(false);
+      },
+    });
+  }
+
+  loadAcceptedStaff(): void {
+    this.acceptedStaffLoading.set(true);
+    this.acceptedStaffError.set('');
+
+    this.organizerService.getAcceptedStaffInvites(this.orderId).subscribe({
+      next: (staff) => {
+        this.acceptedStaff.set(staff);
+        this.acceptedStaffLoading.set(false);
+      },
+      error: (error) => {
+        console.error('Failed to load staff:', error);
+        this.acceptedStaffError.set(
+          this.errorText(error, 'Could not load your staff team.'),
+        );
+        this.acceptedStaffLoading.set(false);
+      },
+    });
+  }
+
+  // Needs a second tap to confirm.
+  removeStaff(member: EventCheckInStaff): void {
+    if (this.removingStaffId()) {
+      return;
+    }
+
+    if (this.confirmingStaffId() !== member.user_id) {
+      this.confirmingStaffId.set(member.user_id);
+      return;
+    }
+
+    this.removingStaffId.set(member.user_id);
+
+    this.organizerService.removeStaff(this.orderId, member.user_id).subscribe({
+      next: () => {
+        this.acceptedStaff.update((list) =>
+          list.filter((item) => item.user_id !== member.user_id),
+        );
+        this.removingStaffId.set(null);
+        this.confirmingStaffId.set(null);
+        this.toastService.show(`${member.full_name} was removed.`, 'success');
+      },
+      error: (error) => {
+        this.removingStaffId.set(null);
+        this.confirmingStaffId.set(null);
+        this.toastService.show(
+          this.errorText(error, 'Could not remove this staff member.'),
+          'error',
+          5000,
+        );
       },
     });
   }

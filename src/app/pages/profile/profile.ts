@@ -1,7 +1,9 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { DatePipe as AngularDatePipe } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
+import { map } from 'rxjs';
 import { DatePipe } from '../../shared/pipes/date-pipe';
 import { UserService } from '../../core/services/user-service/user-service';
 import { OrganizerService } from '../../core/services/organizer-service/organizer-service'; // adjust path
@@ -32,6 +34,17 @@ interface StatusOption {
   count: number;
 }
 
+type ProfileSection = 'details' | 'bookings' | 'check-in';
+
+const SECTIONS: ProfileSection[] = ['details', 'bookings', 'check-in'];
+
+/**
+ * Profile. Three sections: details, bookings, check-in.
+ *  - phone: a list of sections; tapping one opens it (with a back button)
+ *  - desktop: tabs on the left, the open section on the right (details first)
+ * The open section lives in the URL (?tab=details|bookings|check-in), so the
+ * browser back button and links such as /profile?tab=bookings work.
+ */
 @Component({
   selector: 'app-profile',
   imports: [DatePipe, AngularDatePipe, RouterLink],
@@ -42,9 +55,46 @@ export class Profile implements OnInit {
   private userService = inject(UserService);
   private organizerService = inject(OrganizerService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private dialog = inject(MatDialog);
 
   location = 'Lagos, Nigeria';
+  readonly pageSize = 5;
+
+  // =========================
+  // Sections (driven by ?tab=)
+  // =========================
+  // null = no section picked: phone shows the list, desktop shows details.
+  section = toSignal(
+    this.route.queryParamMap.pipe(map((p) => this.parseSection(p.get('tab')))),
+    {
+      initialValue: this.parseSection(
+        this.route.snapshot.queryParamMap.get('tab'),
+      ),
+    },
+  );
+  current = computed<ProfileSection>(() => this.section() ?? 'details');
+
+  openSection(id: ProfileSection): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: id },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  // Phone: back to the list.
+  closeSection(): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  private parseSection(value: string | null): ProfileSection | null {
+    return SECTIONS.find((s) => s === value) ?? null;
+  }
 
   // =========================
   // State
@@ -57,9 +107,12 @@ export class Profile implements OnInit {
   bookingsError = signal('');
 
   statusFilter = signal('all');
+  bookingsPage = signal(1);
 
   // Events this user checks guests in for. Empty for everyone else.
   staffEvents = signal<ValidateStaffAcceptTokenResponse[]>([]);
+  staffLoading = signal(true);
+  staffPage = signal(1);
 
   // One pill per status found in the bookings, each with a count.
   statusOptions = computed<StatusOption[]>(() => {
@@ -97,6 +150,42 @@ export class Profile implements OnInit {
     return [...upcoming, ...past];
   });
 
+  // ---- pagination (the lists are already loaded, so this is client-side) ----
+  bookingPages = computed(() =>
+    Math.max(1, Math.ceil(this.bookingList().length / this.pageSize)),
+  );
+  currentBookingsPage = computed(() =>
+    Math.min(this.bookingsPage(), this.bookingPages()),
+  );
+  pagedBookings = computed(() => {
+    const start = (this.currentBookingsPage() - 1) * this.pageSize;
+    return this.bookingList().slice(start, start + this.pageSize);
+  });
+
+  staffPages = computed(() =>
+    Math.max(1, Math.ceil(this.staffEvents().length / this.pageSize)),
+  );
+  currentStaffPage = computed(() =>
+    Math.min(this.staffPage(), this.staffPages()),
+  );
+  pagedStaffEvents = computed(() => {
+    const start = (this.currentStaffPage() - 1) * this.pageSize;
+    return this.staffEvents().slice(start, start + this.pageSize);
+  });
+
+  // The check-in section only exists for staff (or while a deep link loads).
+  showCheckIn = computed(
+    () => this.staffEvents().length > 0 || this.section() === 'check-in',
+  );
+
+  goToBookingsPage(page: number): void {
+    this.bookingsPage.set(Math.min(Math.max(1, page), this.bookingPages()));
+  }
+
+  goToStaffPage(page: number): void {
+    this.staffPage.set(Math.min(Math.max(1, page), this.staffPages()));
+  }
+
   // =========================
   // Lifecycle
   // =========================
@@ -104,14 +193,6 @@ export class Profile implements OnInit {
     this.userDetails();
     this.loadBookings();
     this.loadStaffEvents();
-  }
-
-  // Quietly ignored on failure: the section just stays hidden.
-  private loadStaffEvents(): void {
-    this.organizerService.getMyStaffEvents().subscribe({
-      next: (events) => this.staffEvents.set(events),
-      error: () => {},
-    });
   }
 
   // =========================
@@ -179,6 +260,7 @@ export class Profile implements OnInit {
 
   setStatus(id: string): void {
     this.statusFilter.set(id);
+    this.bookingsPage.set(1);
   }
 
   goToBooking(booking: UserBookedTicketResponse): void {
@@ -202,6 +284,20 @@ export class Profile implements OnInit {
       status: b.status ?? '',
       isPast: !!date && new Date(date) < startOfToday,
     };
+  }
+
+  // =========================
+  // Check-in (staff)
+  // =========================
+  // A failure just leaves the section hidden for non-staff.
+  private loadStaffEvents(): void {
+    this.organizerService.getMyStaffEvents().subscribe({
+      next: (events) => {
+        this.staffEvents.set(events);
+        this.staffLoading.set(false);
+      },
+      error: () => this.staffLoading.set(false),
+    });
   }
 
   // =========================

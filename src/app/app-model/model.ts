@@ -592,12 +592,12 @@ export interface EventIdCheckInStats {
   percent: number;
 }
 
-// export interface EventCheckInStaff {
-//   user_id: string;
-//   full_name: string;
-//   email: string;
-//   added_at: string;
-// }
+export interface EventCheckInStaff {
+  user_id: string;
+  full_name: string;
+  email: string;
+  added_at: string;
+}
 
 export interface CreateEventCheckInStaffRequest {
   full_name: string;
