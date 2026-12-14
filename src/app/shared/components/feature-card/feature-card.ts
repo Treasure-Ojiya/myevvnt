@@ -102,11 +102,11 @@ export class FeatureCard {
       .getEvents({ featured: true })
       .pipe(
         switchMap((featured) =>
-          featured.length > 0
-            ? of({ list: featured, isFeatured: true })
+          featured.items.length > 0
+            ? of({ list: featured.items, isFeatured: true })
             : this.exploreService
                 .getEvents({})
-                .pipe(map((all) => ({ list: all, isFeatured: false }))),
+                .pipe(map((all) => ({ list: all.items, isFeatured: false }))),
         ),
         catchError((error) => {
           console.error('Failed to load home events:', error);

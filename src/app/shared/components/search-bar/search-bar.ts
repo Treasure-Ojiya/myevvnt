@@ -58,8 +58,8 @@ export class SearchBar implements AfterViewInit {
           term.length < 2
             ? of<string[]>([])
             : this.exploreService.getEvents({ search: term }).pipe(
-                map((events) =>
-                  [...new Set(events.map((e) => e.title))].slice(0, 5),
+                map((response) =>
+                  [...new Set(response.items.map((e) => e.title))].slice(0, 5),
                 ),
                 catchError(() => of<string[]>([])),
               ),

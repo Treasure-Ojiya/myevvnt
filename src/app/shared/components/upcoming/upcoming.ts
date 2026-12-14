@@ -48,6 +48,8 @@ export class Upcoming {
     this.exploreService
       .getEvents({})
       .pipe(
+        // The list now comes back paged: { items, total, page, ... }.
+        map((response) => response.items),
         catchError((error) => {
           console.error('Failed to load upcoming events:', error);
           return of([] as EventListItem[]);
