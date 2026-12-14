@@ -75,13 +75,13 @@ export const routes: Routes = [
           ),
       },
 
-      // {
-      //   path: 'finance',
-      //   loadComponent: () =>
-      //     import('./pages/events/organizer/finance/finance').then(
-      //       (m) => m.Finance,
-      //     ),
-      // },
+      {
+        path: 'finance',
+        loadComponent: () =>
+          import('./pages/events/organizer/finance/finance').then(
+            (m) => m.Finance,
+          ),
+      },
       {
         path: 'setting',
         loadComponent: () =>
