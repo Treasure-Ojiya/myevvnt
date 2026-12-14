@@ -155,7 +155,7 @@ export class StaffInvite implements OnInit {
 
   // Adjust to wherever the staff app's event picker lives.
   goToCheckIn(): void {
-    this.router.navigateByUrl('/check-in');
+    this.router.navigate(['/profile'], { queryParams: { tab: 'check-in' } });
   }
 
   private showInvalid(title: string, message: string): void {
