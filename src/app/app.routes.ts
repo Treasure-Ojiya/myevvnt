@@ -101,6 +101,28 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/queue/queue').then((m) => m.Queue),
         canActivate: [authGuard],
       },
+      // Public on purpose: invitees may not have an account yet. No authGuard.
+      {
+        path: 'staff-invite',
+        loadComponent: () =>
+          import('./pages/staff-invite/staff-invite').then(
+            (m) => m.StaffInvite,
+          ),
+      },
+      {
+        path: 'check-in',
+        loadComponent: () =>
+          import('./pages/check-in/check-in').then((m) => m.CheckIn),
+        canActivate: [authGuard],
+      },
+      {
+        path: 'check-in/:id',
+        loadComponent: () =>
+          import('./pages/check-in-door/check-in-door').then(
+            (m) => m.CheckInDoor,
+          ),
+        canActivate: [authGuard],
+      },
       {
         path: 'events/:id',
         loadComponent: () =>

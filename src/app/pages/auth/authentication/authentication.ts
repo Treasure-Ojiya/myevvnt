@@ -39,7 +39,7 @@ export class Authentication {
   registerForm = this.formBuilder.group({
     first_name: ['', Validators.required],
     last_name: ['', Validators.required],
-    phone: ['', Validators.required],
+    phone: ['', Validators.required, Validators.pattern(/^\+?[0-9\s-]{7,15}$/)],
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(6)]],
     account_type: ['individual' as AccountType, Validators.required],
@@ -67,6 +67,13 @@ export class Authentication {
     // The navbar's "Create account" link opens this page with ?mode=register.
     if (this.route.snapshot.queryParamMap.get('mode') === 'register') {
       this.showRegisterForm();
+    }
+
+    // The staff invite page passes the invited email so it matches on accept.
+    const email = this.route.snapshot.queryParamMap.get('email');
+    if (email) {
+      this.loginForm.patchValue({ email });
+      this.registerForm.patchValue({ email });
     }
   }
 

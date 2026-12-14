@@ -34,6 +34,8 @@ import {
   // EventCheckInStaff,
   CreateEventCheckInStaffRequest,
   CreateEventCheckInStaffResponse,
+  GetStaffTokenResponse,
+  ValidateStaffAcceptTokenResponse,
   UndoCheckInResponse,
 } from '../../../app-model/model';
 
@@ -164,16 +166,6 @@ export class OrganizerService {
     );
   }
 
-  // checkInEvent(
-  //   event_Id: string,
-  //   checkInRequest: EventCheckInRequest,
-  // ): Observable<EventCheckInResponse> {
-  //   return this.http.post<EventCheckInResponse>(
-  //     `${this.baseUrl}/events/${event_Id}/checkin`,
-  //     checkInRequest,
-  //   );
-  // }
-
   getMyProfile(): Observable<UserModel> {
     return this.http.get<UserModel>(`${this.baseUrl}/auth/me`);
   }
@@ -274,31 +266,76 @@ export class OrganizerService {
     );
   }
 
-  // List the event's check-in staff.
+  // Host/admin: pending invites (includes expired ones, compare expires_at).
   getEventCheckInStaff(
     event_id: string,
   ): Observable<CreateEventCheckInStaffResponse[]> {
     return this.http.get<CreateEventCheckInStaffResponse[]>(
-      `${this.baseUrl}/events/${event_id}/staff`,
+      `${this.baseUrl}/events/${event_id}/staff/invites`,
     );
   }
 
-  // Add a registered user as check-in staff.
+  // Host/admin: emails an invite. Same email again replaces the earlier invite.
   addEventCheckInStaff(
     event_id: string,
-    user_id: string,
     body: CreateEventCheckInStaffRequest,
   ): Observable<CreateEventCheckInStaffResponse> {
     return this.http.post<CreateEventCheckInStaffResponse>(
-      `${this.baseUrl}/events/${event_id}/staff/${user_id}`,
+      `${this.baseUrl}/events/${event_id}/staff/invites`,
       body,
     );
   }
 
-  // Remove a check-in staff member.
-  removeEventCheckInStaff(event_id: string, user_id: string): Observable<void> {
+  // Returns the updated invite (new expires_at), not void.
+  resendStaffInvite(
+    event_id: string,
+    invite_id: string,
+  ): Observable<CreateEventCheckInStaffResponse> {
+    return this.http.post<CreateEventCheckInStaffResponse>(
+      `${this.baseUrl}/events/${event_id}/staff/invites/${invite_id}/resend`,
+      {},
+    );
+  }
+
+  revokeCheckInStaffInvite(
+    event_id: string,
+    invite_id: string,
+  ): Observable<void> {
     return this.http.delete<void>(
-      `${this.baseUrl}/events/${event_id}/staff/${user_id}`,
+      `${this.baseUrl}/events/${event_id}/staff/invites/${invite_id}`,
+    );
+  }
+
+  // Staff removes themselves. Was /staff/{id}/invites/me.
+  leaveEvent(event_id: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.baseUrl}/events/${event_id}/staff/me`,
+    );
+  }
+
+  // Staff app event picker. Returns a list (was getMyStaffInviteForEvent, /check-in/event).
+  getMyStaffEvents(): Observable<ValidateStaffAcceptTokenResponse[]> {
+    return this.http.get<ValidateStaffAcceptTokenResponse[]>(
+      `${this.baseUrl}/check-in/events`,
+    );
+  }
+
+  // Public, no login. Replaces getStaffInviteToken (that endpoint isn't in the swagger).
+  // 404 revoked/replaced, 410 expired/already accepted.
+  previewStaffInvite(token: string): Observable<GetStaffTokenResponse> {
+    return this.http.get<GetStaffTokenResponse>(
+      `${this.baseUrl}/staff-invites/${token}`,
+    );
+  }
+
+  // Logged-in email must match invited email (403 otherwise).
+  // Was `/staff/invites/${token}accept` (wrong prefix, missing slash).
+  acceptStaffInvite(
+    token: string,
+  ): Observable<ValidateStaffAcceptTokenResponse> {
+    return this.http.post<ValidateStaffAcceptTokenResponse>(
+      `${this.baseUrl}/staff-invites/${token}/accept`,
+      {},
     );
   }
 }

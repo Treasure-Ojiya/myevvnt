@@ -20,7 +20,11 @@ import {
   tap,
   throwError,
 } from 'rxjs';
-import { BookingDetailsResponse, CartItem } from '../../app-model/model';
+import {
+  BookingDetailsResponse,
+  CartItem,
+  UserModel,
+} from '../../app-model/model';
 import { ExploreService } from '../../core/services/explore-service/explore-service';
 import { CartService } from '../../core/services/cart-service/cart-service';
 import { UserService } from '../../core/services/user-service/user-service';
@@ -73,6 +77,7 @@ export class Payment {
   private exploreService = inject(ExploreService);
   private cartService = inject(CartService);
   private bookingService = inject(BookingService);
+  private userService = inject(UserService);
   private toastService = inject(ToastService);
 
   readonly steps = [
@@ -110,6 +115,14 @@ export class Payment {
 
   attendees = new FormArray<AttendeeGroup>([]);
   sameContact = signal(false);
+
+  // "This ticket is for me": the logged-in user's details fill one ticket.
+  me = signal<UserModel | null>(null);
+  selfIndex = signal<number | null>(null);
+  private selfInitialized = false;
+  meHasValidPhone = computed(() =>
+    /^\+?[0-9\s-]{7,15}$/.test(this.me()?.phone ?? ''),
+  );
   private mirrorSub: Subscription | null = null;
 
   isPaying = signal(false);
@@ -148,6 +161,18 @@ export class Payment {
 
   constructor() {
     this.load();
+    this.loadMe();
+  }
+
+  // If this fails the toggle is simply hidden and the form works as before.
+  private loadMe(): void {
+    this.userService.getUser().subscribe({
+      next: (user) => {
+        this.me.set(user);
+        this.initSelf();
+      },
+      error: () => {},
+    });
   }
 
   // ================================================
@@ -269,6 +294,71 @@ export class Payment {
         this.createAttendee(a?.full_name, a?.email, a?.phone),
       );
     }
+    this.selfInitialized = false;
+    this.selfIndex.set(null);
+    this.initSelf();
+  }
+
+  // ================================================
+  // "This ticket is for me"
+  // ================================================
+  // Runs once both the user and the forms are ready. A saved attendee with
+  // the user's email is marked as them; otherwise ticket 1 starts as "me"
+  // when it is still empty.
+  private initSelf(): void {
+    const me = this.me();
+    if (!me || this.selfInitialized || this.attendees.length === 0) return;
+    this.selfInitialized = true;
+
+    const email = (me.email ?? '').toLowerCase();
+    const match = this.attendees.controls.findIndex(
+      (g) => !!email && g.controls.email.value.toLowerCase() === email,
+    );
+    const first = this.attendees.at(0);
+    const firstEmpty =
+      !first.controls.name.value && !first.controls.email.value;
+
+    if (match >= 0) this.setSelf(match);
+    else if (firstEmpty) this.setSelf(0);
+  }
+
+  isSelf(index: number): boolean {
+    return this.selfIndex() === index;
+  }
+
+  toggleSelf(index: number, checked: boolean): void {
+    if (checked) {
+      // Other tickets copy ticket 1's contact, so "me" can't be a copy.
+      if (index > 0 && this.sameContact()) this.toggleSameContact(false);
+      this.setSelf(index);
+    } else {
+      this.selfIndex.set(null);
+      this.clearAttendee(index);
+    }
+    this.refreshSameContact();
+  }
+
+  private setSelf(index: number): void {
+    const previous = this.selfIndex();
+    if (previous !== null && previous !== index) this.clearAttendee(previous);
+
+    this.selfIndex.set(index);
+
+    const me = this.me();
+    if (!me) return;
+
+    this.attendees.at(index).patchValue({
+      name: `${me.first_name ?? ''} ${me.last_name ?? ''}`.trim(),
+      email: me.email ?? '',
+      confirmEmail: me.email ?? '',
+      phone: me.phone ?? '',
+    });
+  }
+
+  private clearAttendee(index: number): void {
+    this.attendees
+      .at(index)
+      ?.reset({ name: '', phone: '', email: '', confirmEmail: '' });
   }
 
   private createAttendee(name = '', email = '', phone = ''): AttendeeGroup {
@@ -295,6 +385,11 @@ export class Payment {
 
   removeTicket(index: number): void {
     if (this.attendees.length <= 1) return;
+
+    const self = this.selfIndex();
+    if (self === index) this.selfIndex.set(null);
+    else if (self !== null && index < self) this.selfIndex.set(self - 1);
+
     this.attendees.removeAt(index);
     this.quantity.set(this.attendees.length);
     this.refreshSameContact();

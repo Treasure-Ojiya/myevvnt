@@ -20,8 +20,8 @@ import {
   EventGuestListResponse,
   EventIdCheckInStats,
   CreateEventCheckInStaffRequest,
-CreateEventCheckInStaffResponse,} from '../../../../app-model/model';
-import {UserService} from '../../../../core/services/user-service/user-service'
+  CreateEventCheckInStaffResponse,
+} from '../../../../app-model/model';
 import { ExploreService } from '../../../../core/services/explore-service/explore-service';
 import { OrganizerService } from '../../../../core/services/organizer-service/organizer-service';
 import { ToastService } from '../../../../core/services/toast-service/toast-service';
@@ -52,7 +52,6 @@ interface EditableTicket {
 export class ManagingEvent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
-  private userService = inject(UserService);
   private exploreService = inject(ExploreService);
   private organizerService = inject(OrganizerService);
   private formBuilder = inject(FormBuilder);
@@ -195,7 +194,6 @@ export class ManagingEvent implements OnInit {
     () => this.visibleBookings().length > this.attendeeLimit(),
   );
 
-  
   // =========================
   // Check-in
   // =========================
@@ -224,9 +222,10 @@ export class ManagingEvent implements OnInit {
   manualCheckInLoading = signal(false);
   scanCheckInLoading = signal(false);
 
-  staffUserId = signal('');
   staffAdding = signal(false);
   staffError = signal('');
+  resendingInviteId = signal<string | null>(null);
+  revokingInviteId = signal<string | null>(null);
 
   lastCheckInResult = signal<EventCheckInResponse | null>(null);
   undoingOrderId = signal<string | null>(null);
@@ -247,9 +246,9 @@ export class ManagingEvent implements OnInit {
   // =========================
   // Add staff
   staffForm = this.formBuilder.group({
-  full_name: ['', [Validators.required, Validators.minLength(2)]],
-  email: ['', [Validators.required, Validators.email]],
-});
+    full_name: ['', [Validators.required, Validators.minLength(2)]],
+    email: ['', [Validators.required, Validators.email]],
+  });
 
   // =========================
   // Edit event
@@ -623,99 +622,127 @@ export class ManagingEvent implements OnInit {
     });
   }
 
+  // Pending (not yet accepted) staff invites, including expired ones.
   loadCheckInStaff(): void {
     this.checkInStaffLoading.set(true);
     this.staffError.set('');
 
     this.organizerService.getEventCheckInStaff(this.orderId).subscribe({
-      next: (staff) => {
-        this.checkInStaff.set(staff);
+      next: (invites) => {
+        this.checkInStaff.set(invites);
         this.checkInStaffLoading.set(false);
       },
       error: (error) => {
-        console.error('Failed to load check-in staff:', error);
+        console.error('Failed to load staff invites:', error);
         this.staffError.set(
-          this.errorText(error, 'Could not load check-in staff.'),
+          this.errorText(error, 'Could not load staff invites.'),
         );
         this.checkInStaffLoading.set(false);
       },
     });
   }
 
-  addCheckInStaff(): void {
-  if (this.staffForm.invalid || this.staffAdding()) {
-    this.staffForm.markAllAsTouched();
-    return;
+  isInviteExpired(invite: CreateEventCheckInStaffResponse): boolean {
+    return new Date(invite.expires_at).getTime() <= Date.now();
   }
 
-  const body: CreateEventCheckInStaffRequest = {
-    full_name: this.staffForm.controls.full_name.value!.trim(),
-    email: this.staffForm.controls.email.value!.trim(),
-  };
+  // Emails the invite. Re-inviting the same email replaces the earlier invite.
+  addCheckInStaff(): void {
+    if (this.staffForm.invalid || this.staffAdding()) {
+      this.staffForm.markAllAsTouched();
+      return;
+    }
 
-  this.staffAdding.set(true);
-  this.staffError.set('');
+    const body: CreateEventCheckInStaffRequest = {
+      full_name: this.staffForm.controls.full_name.value!.trim(),
+      email: this.staffForm.controls.email.value!.trim(),
+    };
 
-  this.userService.getUser().subscribe({
-    next: (user) => {
-      const userId = user?.uuid;
-      if (!userId) {
+    this.staffAdding.set(true);
+    this.staffError.set('');
+
+    this.organizerService.addEventCheckInStaff(this.orderId, body).subscribe({
+      next: (invite) => {
+        const email = invite.email.toLowerCase();
+
+        this.checkInStaff.update((list) => [
+          invite,
+          ...list.filter(
+            (item) =>
+              item.uuid !== invite.uuid && item.email.toLowerCase() !== email,
+          ),
+        ]);
+
+        this.staffForm.reset();
         this.staffAdding.set(false);
-        this.staffError.set('Unable to identify your account. Please sign in again.');
-        return;
-      }
 
-      this.organizerService
-        .addEventCheckInStaff(this.orderId, userId, body)
-        .subscribe({
-          next: (staff) => {
-            this.checkInStaff.update((list) => [
-              ...list.filter((item) => item.user_id !== staff.user_id),
-              staff,
-            ]);
+        this.toastService.show(`Invite sent to ${invite.email}.`, 'success');
+      },
+      error: (error) => {
+        this.staffAdding.set(false);
+        this.staffError.set(
+          this.errorText(error, 'Could not send this invite.'),
+        );
+      },
+    });
+  }
 
-            this.staffForm.reset();
-            this.staffAdding.set(false);
+  // New link + restarted expiry. The previous link stops working.
+  resendStaffInvite(invite: CreateEventCheckInStaffResponse): void {
+    if (this.resendingInviteId()) {
+      return;
+    }
 
-            this.toastService.show(
-              `${staff.full_name} was added as check-in staff.`,
-              'success',
-            );
-          },
-          error: (error) => {
-            this.staffAdding.set(false);
-            this.staffError.set(
-              this.errorText(error, 'Could not add this staff member.'),
-            );
-          },
-        });
-    },
-    error: (error) => {
-      this.staffAdding.set(false);
-      this.staffError.set(
-        this.errorText(error, 'Unable to identify your account. Please sign in again.'),
-      );
-    },
-  });
-}
+    this.resendingInviteId.set(invite.uuid);
 
-  removeCheckInStaff(staff:   CreateEventCheckInStaffResponse,
-): void {
     this.organizerService
-      .removeEventCheckInStaff(this.orderId, staff.user_id)
+      .resendStaffInvite(this.orderId, invite.uuid)
       .subscribe({
-        next: () => {
+        next: (updated) => {
           this.checkInStaff.update((list) =>
-            list.filter((item) => item.user_id !== staff.user_id),
+            list.map((item) => (item.uuid === updated.uuid ? updated : item)),
           );
+          this.resendingInviteId.set(null);
           this.toastService.show(
-            `${staff.full_name} was removed from check-in staff.`,
+            `Invite resent to ${updated.email}.`,
             'success',
           );
         },
         error: (error) => {
+          this.resendingInviteId.set(null);
           this.toastService.show(
-            this.errorText(error, 'Could not remove this staff member.'),
+            this.errorText(error, 'Could not resend this invite.'),
+            'error',
+            5000,
+          );
+        },
+      });
+  }
+
+  revokeStaffInvite(invite: CreateEventCheckInStaffResponse): void {
+    if (this.revokingInviteId()) {
+      return;
+    }
+
+    this.revokingInviteId.set(invite.uuid);
+
+    this.organizerService
+      .revokeCheckInStaffInvite(this.orderId, invite.uuid)
+      .subscribe({
+        next: () => {
+          this.checkInStaff.update((list) =>
+            list.filter((item) => item.uuid !== invite.uuid),
+          );
+          this.revokingInviteId.set(null);
+          this.toastService.show(
+            `Invite for ${invite.full_name} was revoked.`,
+            'success',
+          );
+        },
+        error: (error) => {
+          this.revokingInviteId.set(null);
+          this.toastService.show(
+            this.errorText(error, 'Could not revoke this invite.'),
             'error',
             5000,
           );

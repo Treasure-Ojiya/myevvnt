@@ -1,4 +1,5 @@
-<div class="min-h-screen overflow-x-clip bg-surface pb-40 lg:pb-14">  <div class="mx-auto max-w-5xl px-4 pt-24 sm:px-6 lg:px-8 lg:pt-28">
+<div class="min-h-screen overflow-x-clip bg-surface pb-40 lg:pb-14">
+  <div class="mx-auto max-w-5xl px-4 pt-24 sm:px-6 lg:px-8 lg:pt-28">
     @if (isLoading()) {
       <div class="space-y-4" aria-hidden="true">
         <div class="h-8 w-48 animate-pulse rounded bg-gray-200"></div>
@@ -151,7 +152,7 @@
               @for (group of attendees.controls; track $index; let i = $index) {
                 <div
                   [formGroup]="group"
-                  class="rounded-3xl  bg-white p-5 sm:p-6"
+                  class="rounded-3xl bg-white p-5 sm:p-6"
                 >
                   <div class="flex items-center justify-between gap-3">
                     <div class="flex min-w-0 items-center gap-3">
@@ -194,92 +195,149 @@
                     }
                   </div>
 
-                  <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div class="sm:col-span-2">
-                      <label
-                        [for]="'name-' + i"
-                        class="mb-1 block text-sm font-semibold text-ink"
-                        >Full name</label
-                      >
+                  @if (me()) {
+                    <label
+                      class="mt-4 flex cursor-pointer items-center gap-3 text-sm font-semibold text-ink"
+                    >
                       <input
-                        [id]="'name-' + i"
-                        type="text"
-                        formControlName="name"
-                        autocomplete="name"
-                        placeholder="e.g. Ada Okafor"
-                        class="w-full min-w-0 rounded-xl border border-gray-300 px-4 py-2.5 text-sm placeholder:text-gray-400 focus:outline-2 focus:outline-brand"
+                        type="checkbox"
+                        class="h-4 w-4 rounded border-gray-300 accent-brand"
+                        [checked]="isSelf(i)"
+                        (change)="toggleSelf(i, $any($event.target).checked)"
                       />
-                      @if (fieldError(group, "name"); as message) {
-                        <p class="mt-1 text-xs text-danger-dark">
-                          {{ message }}
+                      This ticket is for me
+                    </label>
+                  }
+
+                  @if (isSelf(i)) {
+                    <div class="mt-4 rounded-2xl bg-brand-soft p-4 text-sm">
+                      <p class="font-semibold text-ink">
+                        {{ group.controls.name.value }}
+                      </p>
+                      <p class="text-gray-600">
+                        {{ group.controls.email.value }}
+                      </p>
+                      @if (meHasValidPhone()) {
+                        <p class="text-gray-600">
+                          {{ group.controls.phone.value }}
                         </p>
                       }
+                      <p class="mt-2 text-xs text-gray-500">
+                        Using your account details. Untick to enter someone
+                        else's.
+                      </p>
                     </div>
 
-                    <div>
-                      <label
-                        [for]="'phone-' + i"
-                        class="mb-1 block text-sm font-semibold text-ink"
-                        >Phone number</label
-                      >
-                      <input
-                        [id]="'phone-' + i"
-                        type="tel"
-                        formControlName="phone"
-                        autocomplete="tel"
-                        placeholder="+234 801 234 5678"
-                        class="w-full min-w-0 rounded-xl border border-gray-300 px-4 py-2.5 text-sm placeholder:text-gray-400 focus:outline-2 focus:outline-brand disabled:bg-gray-50 disabled:text-gray-500"
-                      />
-                      @if (fieldError(group, "phone"); as message) {
-                        <p class="mt-1 text-xs text-danger-dark">
-                          {{ message }}
-                        </p>
-                      }
-                    </div>
+                    @if (!meHasValidPhone()) {
+                      <div class="mt-4">
+                        <label
+                          [for]="'phone-' + i"
+                          class="mb-1 block text-sm font-semibold text-ink"
+                          >Phone number</label
+                        >
+                        <input
+                          [id]="'phone-' + i"
+                          type="tel"
+                          formControlName="phone"
+                          autocomplete="tel"
+                          placeholder="+234 801 234 5678"
+                          class="w-full min-w-0 rounded-xl border border-gray-300 px-4 py-2.5 text-sm placeholder:text-gray-400 focus:outline-2 focus:outline-brand disabled:bg-gray-50 disabled:text-gray-500"
+                        />
+                        @if (fieldError(group, "phone"); as message) {
+                          <p class="mt-1 text-xs text-danger-dark">
+                            {{ message }}
+                          </p>
+                        }
+                      </div>
+                    }
+                  } @else {
+                    <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div class="sm:col-span-2">
+                        <label
+                          [for]="'name-' + i"
+                          class="mb-1 block text-sm font-semibold text-ink"
+                          >Full name</label
+                        >
+                        <input
+                          [id]="'name-' + i"
+                          type="text"
+                          formControlName="name"
+                          autocomplete="name"
+                          placeholder="e.g. Ada Okafor"
+                          class="w-full min-w-0 rounded-xl border border-gray-300 px-4 py-2.5 text-sm placeholder:text-gray-400 focus:outline-2 focus:outline-brand"
+                        />
+                        @if (fieldError(group, "name"); as message) {
+                          <p class="mt-1 text-xs text-danger-dark">
+                            {{ message }}
+                          </p>
+                        }
+                      </div>
 
-                    <div>
-                      <label
-                        [for]="'email-' + i"
-                        class="mb-1 block text-sm font-semibold text-ink"
-                        >Email</label
-                      >
-                      <input
-                        [id]="'email-' + i"
-                        type="email"
-                        formControlName="email"
-                        autocomplete="email"
-                        placeholder="you@example.com"
-                        class="w-full min-w-0 rounded-xl border border-gray-300 px-4 py-2.5 text-sm placeholder:text-gray-400 focus:outline-2 focus:outline-brand disabled:bg-gray-50 disabled:text-gray-500"
-                      />
-                      @if (fieldError(group, "email"); as message) {
-                        <p class="mt-1 text-xs text-danger-dark">
-                          {{ message }}
-                        </p>
-                      }
-                    </div>
+                      <div>
+                        <label
+                          [for]="'phone-' + i"
+                          class="mb-1 block text-sm font-semibold text-ink"
+                          >Phone number</label
+                        >
+                        <input
+                          [id]="'phone-' + i"
+                          type="tel"
+                          formControlName="phone"
+                          autocomplete="tel"
+                          placeholder="+234 801 234 5678"
+                          class="w-full min-w-0 rounded-xl border border-gray-300 px-4 py-2.5 text-sm placeholder:text-gray-400 focus:outline-2 focus:outline-brand disabled:bg-gray-50 disabled:text-gray-500"
+                        />
+                        @if (fieldError(group, "phone"); as message) {
+                          <p class="mt-1 text-xs text-danger-dark">
+                            {{ message }}
+                          </p>
+                        }
+                      </div>
 
-                    <div>
-                      <label
-                        [for]="'confirm-email-' + i"
-                        class="mb-1 block text-sm font-semibold text-ink"
-                      >
-                        Confirm email
-                      </label>
-                      <input
-                        [id]="'confirm-email-' + i"
-                        type="email"
-                        formControlName="confirmEmail"
-                        autocomplete="email"
-                        placeholder="you@example.com"
-                        class="w-full min-w-0 rounded-xl border border-gray-300 px-4 py-2.5 text-sm placeholder:text-gray-400 focus:outline-2 focus:outline-brand disabled:bg-gray-50 disabled:text-gray-500"
-                      />
-                      @if (fieldError(group, "confirmEmail"); as message) {
-                        <p class="mt-1 text-xs text-danger-dark">
-                          {{ message }}
-                        </p>
-                      }
+                      <div>
+                        <label
+                          [for]="'email-' + i"
+                          class="mb-1 block text-sm font-semibold text-ink"
+                          >Email</label
+                        >
+                        <input
+                          [id]="'email-' + i"
+                          type="email"
+                          formControlName="email"
+                          autocomplete="email"
+                          placeholder="you@example.com"
+                          class="w-full min-w-0 rounded-xl border border-gray-300 px-4 py-2.5 text-sm placeholder:text-gray-400 focus:outline-2 focus:outline-brand disabled:bg-gray-50 disabled:text-gray-500"
+                        />
+                        @if (fieldError(group, "email"); as message) {
+                          <p class="mt-1 text-xs text-danger-dark">
+                            {{ message }}
+                          </p>
+                        }
+                      </div>
+
+                      <div>
+                        <label
+                          [for]="'confirm-email-' + i"
+                          class="mb-1 block text-sm font-semibold text-ink"
+                        >
+                          Confirm email
+                        </label>
+                        <input
+                          [id]="'confirm-email-' + i"
+                          type="email"
+                          formControlName="confirmEmail"
+                          autocomplete="email"
+                          placeholder="you@example.com"
+                          class="w-full min-w-0 rounded-xl border border-gray-300 px-4 py-2.5 text-sm placeholder:text-gray-400 focus:outline-2 focus:outline-brand disabled:bg-gray-50 disabled:text-gray-500"
+                        />
+                        @if (fieldError(group, "confirmEmail"); as message) {
+                          <p class="mt-1 text-xs text-danger-dark">
+                            {{ message }}
+                          </p>
+                        }
+                      </div>
                     </div>
-                  </div>
+                  }
                 </div>
               }
             </div>
@@ -364,7 +422,7 @@
 
             <!-- Review (small screens, step 2) -->
             <div
-              class="rounded-3xl  bg-white p-5 lg:hidden sm:p-6"
+              class="rounded-3xl bg-white p-5 lg:hidden sm:p-6"
               [ngClass]="step() === 2 ? 'block' : 'hidden'"
             >
               <div class="flex items-center justify-between">
@@ -394,7 +452,7 @@
 
             <!-- Payment -->
             <div
-              class="rounded-3xl  bg-white p-5 sm:p-6"
+              class="rounded-3xl bg-white p-5 sm:p-6"
               [ngClass]="step() === 3 ? 'block' : 'hidden lg:block'"
             >
               <h2 class="font-bold text-ink">
@@ -477,7 +535,8 @@
 
         <!-- Step buttons (small screens only) -->
         <div
-class="fixed inset-x-0 bottom-[calc(4rem_+_env(safe-area-inset-bottom))] z-40  bg-white px-4 py-3 backdrop-blur lg:hidden"        >
+          class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 bg-white px-4 py-3 backdrop-blur lg:hidden"
+        >
           @switch (step()) {
             @case (1) {
               <button

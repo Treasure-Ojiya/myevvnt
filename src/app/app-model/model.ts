@@ -175,16 +175,16 @@ export interface UserBookedTicketAttendees {
 }
 
 //Contact
-export interface ContactRequest{
-  full_name: string,
-  email: string,
-  topic: string,
-  message: string,
-  website: string
+export interface ContactRequest {
+  full_name: string;
+  email: string;
+  topic: string;
+  message: string;
+  website: string;
 }
 
-export interface ContactResponse{
-  message:string
+export interface ContactResponse {
+  message: string;
 }
 
 //////////////////////////////
@@ -604,11 +604,36 @@ export interface CreateEventCheckInStaffRequest {
   email: string;
 }
 
+// Staff invite (POST/GET /events/{id}/staff/invites, resend).
+// The API returns `uuid`, not `user_id`.
 export interface CreateEventCheckInStaffResponse {
-  user_id: string;
+  uuid: string;
   full_name: string;
   email: string;
-  added_at: string;
+  status: string;
+  expires_at: string;
+  created_at: string;
+}
+
+// GET /staff-invites/{token}  (public, for the invite landing page)
+export interface GetStaffTokenResponse {
+  event_id: string;
+  event_title: string;
+  event_date: string;
+  location: string;
+  image_url: string;
+  invited_by: string;
+  full_name: string;
+  email: string;
+  expires_at: string;
+}
+
+// POST /staff-invites/{token}/accept and items of GET /check-in/events
+export interface ValidateStaffAcceptTokenResponse {
+  event_id: string;
+  title: string;
+  event_date: string;
+  location: string;
 }
 
 export type UndoCheckInResponse = EventGuestCheckIn;
