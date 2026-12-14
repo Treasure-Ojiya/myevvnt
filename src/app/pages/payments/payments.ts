@@ -525,14 +525,7 @@ export class Payment {
             ? of({ paystack: null })
             : this.bookingService.initPaystack(order.uuid).pipe(
                 tap((paystack) => {
-                  // console.log(
-                  //   '[paystack] full response:',
-                  //   JSON.stringify(paystack, null, 2),
-                  // );
-                  // console.log(
-                  //   '[paystack] authorization_url:',
-                  //   paystack.authorization_url,
-                  // );
+
                 }),
                 map((paystack) => ({ paystack })),
               ),
@@ -608,9 +601,6 @@ export class Payment {
       })),
     };
 
-    // console.log('[checkout] unitPrice (as displayed):', this.unitPrice());
-    // console.log('[checkout] total (as displayed):', this.total());
-    // console.log('[checkout] createBooking payload:', payload);
 
     return this.bookingService
       .createBooking(payload)

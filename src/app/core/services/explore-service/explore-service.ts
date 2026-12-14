@@ -7,6 +7,7 @@ import {
   EventListFilters,
   EventListItem,
   EventModel,
+  EventListResponse
 } from '../../../app-model/model';
 
 @Injectable({
@@ -25,31 +26,36 @@ export class ExploreService {
     return this.http.get<EventModel>(`${this.baseUrl}/events/${eventId}`);
   }
 
-  getEvents(filters: EventListFilters): Observable<EventListItem[]> {
-    let params = new HttpParams();
+getEvents(filters: EventListFilters): Observable<EventListResponse> {
+  let params = new HttpParams();
 
-    if (filters.search) {
-      params = params.set('search', filters.search);
-    }
-
-    if (filters.location) {
-      params = params.set('location', filters.location);
-    }
-
-    if (filters.category_id) {
-      params = params.set('category_id', filters.category_id);
-    }
-
-    if (filters.event_type) {
-      params = params.set('event_type', filters.event_type);
-    }
-
-    if (filters.featured) {
-      params = params.set('featured', filters.featured);
-    }
-
-    return this.http.get<EventListItem[]>(`${this.baseUrl}/events/`, {
-      params: params,
-    });
+  if (filters.search) {
+    params = params.set('search', filters.search);
   }
+
+  if (filters.location) {
+    params = params.set('location', filters.location);
+  }
+
+  if (filters.category_id) {
+    params = params.set('category_id', filters.category_id);
+  }
+
+  if (filters.event_type) {
+    params = params.set('event_type', filters.event_type);
+  }
+
+  if (filters.featured !== undefined) {
+    params = params.set('featured', String(filters.featured));
+  }
+
+  params = params
+    .set('page', String(filters.page ?? 1))
+    .set('page_size', String(filters.page_size ?? 12));
+
+  return this.http.get<EventListResponse>(
+    `${this.baseUrl}/events/`,
+    { params },
+  );
+}
 }

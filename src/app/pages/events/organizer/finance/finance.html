@@ -1,40 +1,225 @@
-<section class="px-4 sm:px-6 lg:px-8 py-8">
-  <div class="mb-10 border-b border-gray-200 pb-2">
-    <h1 class="text-3xl md:text-4xl font-bold text-ink">Finance</h1>
+<section class="px-4 py-8 sm:px-6 lg:px-8">
+  <div class="mb-8 border-b border-gray-200 pb-2">
+    <h1 class="text-3xl font-bold text-ink md:text-4xl">Finance</h1>
   </div>
 
-  <div>
-    <!-- Finance Summary Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-3">
-      <!-- Total Revenue is the one highlighted metric -->
-      <div
-        class="bg-brand-soft border border-brand/20 p-5 rounded-xl text-center hover:shadow-md hover:-translate-y-1 transition"
-      >
-        <p class="text-gray-500 text-sm">Total Revenue</p>
-        <h3 class="text-2xl font-bold text-brand mt-1">₦1,240,000</h3>
-      </div>
-      <div
-        class="bg-white border border-gray-200 p-5 rounded-xl text-center hover:shadow-md hover:-translate-y-1 transition"
-      >
-        <p class="text-gray-500 text-sm">Available Balance</p>
-        <h3 class="text-2xl font-bold text-ink mt-1">₦250,000</h3>
-      </div>
-      <div
-        class="bg-white border border-gray-200 p-5 rounded-xl text-center hover:shadow-md hover:-translate-y-1 transition"
-      >
-        <p class="text-gray-500 text-sm">Pending Payouts</p>
-        <h3 class="text-2xl font-bold text-ink mt-1">₦80,000</h3>
-      </div>
-      <div
-        class="bg-white border border-gray-200 p-5 rounded-xl text-center hover:shadow-md hover:-translate-y-1 transition"
-      >
-        <p class="text-gray-500 text-sm">Total Events Tracked</p>
-        <h3 class="text-2xl font-bold text-ink mt-1">12</h3>
+  <!-- ═════════ Balance + withdraw, with the other figures beside it ═════════ -->
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <!-- Main card: available balance -->
+    <div
+      class="rounded-3xl bg-linear-to-br from-brand to-brand-dark p-6 text-white sm:p-8 lg:col-span-2"
+    >
+      <p class="text-sm font-medium text-white/80">Available balance</p>
+
+      @if (summaryLoading()) {
+        <div
+          class="mt-3 h-12 w-64 max-w-full animate-pulse rounded-lg bg-white/20"
+          aria-hidden="true"
+        ></div>
+      } @else if (summaryError()) {
+        <p class="mt-3 text-sm" role="alert">
+          {{ summaryError() }}
+          <button
+            type="button"
+            (click)="loadSummary()"
+            class="font-semibold underline underline-offset-4 cursor-pointer"
+          >
+            Try again
+          </button>
+        </p>
+      } @else {
+        <p
+          class="mt-2 wrap-break-word text-4xl font-bold tabular-nums sm:text-5xl"
+          aria-live="polite"
+        >
+          {{ formatNaira(balance()) }}
+        </p>
+      }
+
+      <!-- Withdraw -->
+      <div class="mt-8">
+        <label for="payout-amount" class="text-sm font-semibold">
+          Withdraw
+        </label>
+
+        <div class="mt-2 flex flex-col gap-3 sm:flex-row">
+          <div class="relative flex-1">
+            <span
+              class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-base font-semibold text-ink/60"
+              aria-hidden="true"
+              >₦</span
+            >
+            <input
+              id="payout-amount"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              [formControl]="amount"
+              (keydown.enter)="requestPayout()"
+              placeholder="0.00"
+              [attr.aria-invalid]="amountError() ? 'true' : null"
+              class="w-full rounded-xl border-0 bg-white py-3 pl-9 pr-16 text-lg font-semibold tabular-nums text-ink placeholder:text-ink/30 focus:outline-2 focus:outline-offset-2 focus:outline-white"
+            />
+            <button
+              type="button"
+              (click)="withdrawAll()"
+              [disabled]="balance() <= 0"
+              class="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-dark transition-colors cursor-pointer hover:bg-brand-soft/70 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Max
+            </button>
+          </div>
+
+          <button
+            type="button"
+            (click)="requestPayout()"
+            [disabled]="!canSubmit()"
+            class="rounded-xl bg-white px-6 py-3 text-sm font-bold text-brand-dark transition-colors cursor-pointer hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {{ submitting() ? "Requesting..." : "Request payout" }}
+          </button>
+        </div>
+
+        @if (amountError()) {
+          <p class="mt-2 text-sm font-semibold" role="alert">
+            <i class="fas fa-exclamation-circle mr-1" aria-hidden="true"></i>
+            {{ amountError() }}
+          </p>
+        } @else if (formError()) {
+          <p class="mt-2 text-sm font-semibold" role="alert">
+            <i class="fas fa-exclamation-circle mr-1" aria-hidden="true"></i>
+            {{ formError() }}
+          </p>
+        } @else if (requested() > 0) {
+          <p class="mt-2 text-sm text-white/80">
+            You're withdrawing
+            <span class="font-semibold text-white">{{
+              formatNaira(requested())
+            }}</span
+            >. {{ formatNaira(balance() - requested()) }} will stay in your
+            balance.
+          </p>
+        }
+
+        <!-- Destination -->
+        @if (me(); as u) {
+          <p class="mt-4 text-xs text-white/80">
+            @if (hasBank()) {
+              Paid to {{ u.bank_name }} {{ maskedAccount() }} ·
+              {{ u.bank_account_name }}
+            } @else {
+              <i class="fas fa-info-circle mr-1" aria-hidden="true"></i>
+              No bank account on file.
+              <a
+                routerLink="/events/organizer/setting"
+                class="font-semibold text-white underline underline-offset-4"
+                >Add bank details</a
+              >
+              before requesting a payout.
+            }
+          </p>
+        }
       </div>
     </div>
 
-    <!-- Transaction History -->
-    <div class="bg-white shadow-sm rounded-xl overflow-x-auto">
+    <!-- Other figures -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-1">
+      <div class="rounded-2xl border border-gray-200 bg-white p-5">
+        <p class="text-sm text-gray-500">Total Revenue</p>
+        @if (summary(); as s) {
+          <p class="mt-1 text-2xl font-bold tabular-nums text-ink">
+            {{ formatNaira(s.total_revenue) }}
+          </p>
+        } @else {
+          <div
+            class="mt-2 h-8 w-32 animate-pulse rounded bg-gray-200"
+            aria-hidden="true"
+          ></div>
+        }
+      </div>
+
+      <div class="rounded-2xl border border-gray-200 bg-white p-5">
+        <p class="text-sm text-gray-500">Pending Payouts</p>
+        @if (summary(); as s) {
+          <p class="mt-1 text-2xl font-bold tabular-nums text-ink">
+            {{ formatNaira(s.pending) }}
+          </p>
+        } @else {
+          <div
+            class="mt-2 h-8 w-32 animate-pulse rounded bg-gray-200"
+            aria-hidden="true"
+          ></div>
+        }
+      </div>
+
+      <div class="rounded-2xl border border-gray-200 bg-white p-5">
+        <p class="text-sm text-gray-500">Total Events Tracked</p>
+        @if (summary(); as s) {
+          <p class="mt-1 text-2xl font-bold tabular-nums text-ink">
+            {{ s.total_events }}
+          </p>
+        } @else {
+          <div
+            class="mt-2 h-8 w-16 animate-pulse rounded bg-gray-200"
+            aria-hidden="true"
+          ></div>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- ═════════ Payout history ═════════ -->
+  <div
+    class="mb-3 mt-10 flex items-baseline justify-between gap-4"
+    id="payouts-top"
+  >
+    <h2 class="text-xl font-bold text-ink">Payout requests</h2>
+    @if (!payoutsLoading() && !payoutsError() && payouts().length > 0) {
+      <p class="text-sm text-gray-500">
+        {{ payouts().length }}
+        {{ payouts().length === 1 ? "request" : "requests" }}
+      </p>
+    }
+  </div>
+
+  @if (payoutsLoading()) {
+    <div class="space-y-2" aria-hidden="true">
+      @for (n of [1, 2, 3]; track n) {
+        <div class="h-14 animate-pulse rounded-xl bg-gray-200"></div>
+      }
+    </div>
+  } @else if (payoutsError()) {
+    <div
+      class="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-12 text-center"
+      role="alert"
+    >
+      <p class="font-semibold text-ink">{{ payoutsError() }}</p>
+      <button
+        type="button"
+        (click)="loadPayouts()"
+        class="mt-4 rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-dark cursor-pointer"
+      >
+        Try again
+      </button>
+    </div>
+  } @else if (payouts().length === 0) {
+    <div
+      class="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-14 text-center"
+    >
+      <div
+        class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-brand-dark"
+        aria-hidden="true"
+      >
+        <i class="fas fa-wallet"></i>
+      </div>
+      <p class="mt-4 font-semibold text-ink">No payout requests yet</p>
+      <p class="mt-1 text-sm text-gray-500">
+        Requests you make above will show up here.
+      </p>
+    </div>
+  } @else {
+    <!-- Table (tablet and up) -->
+    <div class="hidden overflow-x-auto rounded-xl bg-white shadow-sm md:block">
       <table class="min-w-full text-sm text-gray-700">
         <thead>
           <tr class="bg-gray-50 text-ink">
@@ -46,33 +231,119 @@
           </tr>
         </thead>
         <tbody>
-          <tr class="border-b border-gray-100 hover:bg-gray-50 transition">
-            <td class="px-6 py-3">Oct 20, 2025</td>
-            <td class="px-6 py-3">Music Fiesta 2025</td>
-            <td class="px-6 py-3 font-semibold">₦25,000</td>
-            <td class="px-6 py-3">
-              <span
-                class="bg-success/10 text-success-dark px-3 py-1 rounded-full text-xs font-medium"
-                >Paid</span
-              >
-            </td>
-            <td class="px-6 py-3 text-gray-500">Ticket Sale</td>
-          </tr>
-
-          <tr class="border-b border-gray-100 hover:bg-gray-50 transition">
-            <td class="px-6 py-3">Oct 18, 2025</td>
-            <td class="px-6 py-3">Tech Expo</td>
-            <td class="px-6 py-3 font-semibold">₦10,000</td>
-            <td class="px-6 py-3">
-              <span
-                class="bg-accent/10 text-accent-dark px-3 py-1 rounded-full text-xs font-medium"
-                >Pending</span
-              >
-            </td>
-            <td class="px-6 py-3 text-gray-500">Payout</td>
-          </tr>
+          @for (p of pagedPayouts(); track p.uuid) {
+            <tr class="border-b border-gray-100 transition hover:bg-gray-50">
+              <td class="whitespace-nowrap px-6 py-3">
+                {{ p.date | date: "MMM d, y, shortTime" }}
+              </td>
+              <td class="px-6 py-3">{{ p.event }}</td>
+              <td class="px-6 py-3 font-semibold tabular-nums">
+                {{ formatNaira(p.amount) }}
+              </td>
+              <td class="px-6 py-3">
+                <span
+                  class="rounded-full px-3 py-1 text-xs font-medium"
+                  [ngClass]="statusClasses(p.status)"
+                  >{{ statusLabel(p.status) }}</span
+                >
+              </td>
+              <td class="px-6 py-3 text-gray-500">{{ typeLabel(p.type) }}</td>
+            </tr>
+          }
         </tbody>
       </table>
     </div>
-  </div>
+
+    <!-- Cards (phones) -->
+    <ul class="space-y-3 md:hidden">
+      @for (p of pagedPayouts(); track p.uuid) {
+        <li class="rounded-2xl border border-gray-200 bg-white p-4">
+          <div class="flex items-start justify-between gap-3">
+            <p class="text-lg font-bold tabular-nums text-ink">
+              {{ formatNaira(p.amount) }}
+            </p>
+            <span
+              class="shrink-0 rounded-full px-3 py-1 text-xs font-medium"
+              [ngClass]="statusClasses(p.status)"
+              >{{ statusLabel(p.status) }}</span
+            >
+          </div>
+          <p class="mt-1 truncate text-sm text-gray-500">
+            {{ typeLabel(p.type) }} · {{ p.event }}
+          </p>
+          <p class="mt-0.5 text-xs text-gray-400">
+            {{ p.date | date: "MMM d, y, shortTime" }}
+          </p>
+        </li>
+      }
+    </ul>
+
+    <!-- Pagination -->
+    <nav
+      class="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row"
+      aria-label="Payout pages"
+    >
+      <p class="text-sm text-gray-500">
+        Showing
+        <span class="font-semibold text-ink"
+          >{{ rangeStart() }}–{{ rangeEnd() }}</span
+        >
+        of
+        <span class="font-semibold text-ink">{{ sortedPayouts().length }}</span>
+      </p>
+
+      <div class="flex items-center gap-1.5">
+        <button
+          type="button"
+          (click)="prevPage()"
+          [disabled]="currentPage() === 0"
+          aria-label="Previous page"
+          class="flex h-9 w-9 items-center justify-center rounded-full border border-gray-300 bg-white text-ink transition-colors hover:border-brand-dark hover:text-brand-dark cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-gray-300 disabled:hover:text-ink"
+        >
+          <i class="fas fa-chevron-left text-xs" aria-hidden="true"></i>
+        </button>
+
+        <!-- Page numbers (sm and up) -->
+        <ul class="hidden items-center gap-1.5 sm:flex">
+          @for (item of pageItems(); track $index) {
+            <li>
+              @if (item === null) {
+                <span class="px-1 text-gray-400" aria-hidden="true">…</span>
+              } @else {
+                <button
+                  type="button"
+                  (click)="goToPage(item)"
+                  [attr.aria-current]="item === currentPage() ? 'page' : null"
+                  [attr.aria-label]="'Page ' + (item + 1)"
+                  class="h-9 min-w-9 rounded-full px-3 text-sm font-semibold tabular-nums transition-colors cursor-pointer"
+                  [ngClass]="
+                    item === currentPage()
+                      ? 'bg-brand text-white'
+                      : 'border border-gray-300 bg-white text-ink hover:border-brand-dark hover:text-brand-dark'
+                  "
+                >
+                  {{ item + 1 }}
+                </button>
+              }
+            </li>
+          }
+        </ul>
+
+        <!-- Compact label (phones) -->
+        <span class="px-2 text-sm text-gray-500 sm:hidden">
+          Page {{ currentPage() + 1 }} of {{ totalPages() }}
+        </span>
+
+        <button
+          type="button"
+          (click)="nextPage()"
+          [disabled]="currentPage() >= totalPages() - 1"
+          aria-label="Next page"
+          class="flex h-9 w-9 items-center justify-center rounded-full border border-gray-300 bg-white text-ink transition-colors hover:border-brand-dark hover:text-brand-dark cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-gray-300 disabled:hover:text-ink"
+        >
+          <i class="fas fa-chevron-right text-xs" aria-hidden="true"></i>
+        </button>
+      </div>
+    </nav>
+  }
 </section>

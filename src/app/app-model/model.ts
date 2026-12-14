@@ -188,7 +188,7 @@ export interface ContactResponse {
 }
 
 //////////////////////////////
-// Event List and Filters
+// Event List and Filters explore template
 /////////////////////////////
 export interface EventListItem {
   uuid: string;
@@ -203,6 +203,8 @@ export interface EventListItem {
   tickets_sold: number;
   total_available: number;
   image_url: string | null;
+
+  // Added by the frontend after fetching event details.
   starting_price?: number | null;
 }
 
@@ -212,6 +214,16 @@ export interface EventListFilters {
   category_id?: string;
   event_type?: 'free' | 'paid';
   featured?: boolean;
+  page?: number;
+  page_size?: number;
+}
+
+export interface EventListResponse {
+  items: EventListItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
 }
 
 // =========================
@@ -638,4 +650,14 @@ export interface ValidateStaffAcceptTokenResponse {
 
 export type UndoCheckInResponse = EventGuestCheckIn;
 
-//there is a delete staff endpoint with params:event_id, user_id. And the a 200 success response with a message. No model needed for that.
+export interface PayoutRequest {
+  amount: number;
+}
+export interface PayoutResponse {
+  uuid: string;
+  date: string;
+  event: string;
+  amount: number;
+  status: string; 
+  type: string; 
+}

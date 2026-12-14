@@ -31,6 +31,7 @@ import {
   EventCategories,
   EventListFilters,
   EventListItem,
+  EventListResponse,
   EventModel,
   EventTicketTypeModel,
 } from '../../app-model/model';
@@ -68,13 +69,15 @@ export class Explore {
       .subscribe((value) => this.pushSearch(value));
 
     // Any change to what is listed starts the list from the first page again.
-    effect(() => {
-      this.dateRange();
-      this.sort();
-      this.events();
+// Reset pagination whenever an API-supported filter changes.
+effect(() => {
+  this.query();
+  this.categoryId();
+  this.price();
+  this.featuredOnly();
 
-      untracked(() => this.visibleCount.set(this.pageSize));
-    });
+  untracked(() => this.currentPage.set(1));
+});
   }
 
   private route = inject(ActivatedRoute);
@@ -110,13 +113,16 @@ export class Explore {
 
   mobileFiltersOpen = signal(false);
 
-  readonly pageSize = 12;
-  visibleCount = signal(this.pageSize);
+readonly pageSize = 12;
 
-  events = signal<EventListItem[]>([]);
-  isLoading = signal(true);
-  eventsError = signal('');
-  private retryNonce = signal(0);
+currentPage = signal(1);
+totalEvents = signal(0);
+totalPages = signal(0);
+
+events = signal<EventListItem[]>([]);
+isLoading = signal(true);
+eventsError = signal('');
+private retryNonce = signal(0);
 
   categories = signal<EventCategories[]>([]);
 
@@ -155,13 +161,11 @@ export class Explore {
       : [...list].sort((a, b) => a.event_date.localeCompare(b.event_date));
   });
 
-  resultCount = computed(() => this.visibleEvents().length);
+resultCount = computed(() => this.visibleEvents().length);
 
-  shownEvents = computed(() =>
-    this.visibleEvents().slice(0, this.visibleCount()),
-  );
+shownEvents = computed(() => this.visibleEvents());
 
-  hasMore = computed(() => this.shownEvents().length < this.resultCount());
+hasMore = computed(() => this.currentPage() < this.totalPages());
 
   activeFilters = computed<FilterChip[]>(() => {
     const chips: FilterChip[] = [];
@@ -199,15 +203,17 @@ export class Explore {
     return chips;
   });
 
-  private eventsRequest = computed(() => ({
-    filters: {
-      search: this.query().trim(),
-      category_id: this.categoryId(),
-      event_type: this.price() === 'any' ? undefined : this.price(),
-      ...(this.featuredOnly() ? { featured: true } : {}),
-    } as EventListFilters,
-    nonce: this.retryNonce(),
-  }));
+private eventsRequest = computed(() => ({
+  filters: {
+    search: this.query().trim(),
+    category_id: this.categoryId(),
+    event_type: this.price() === 'any' ? undefined : this.price(),
+    ...(this.featuredOnly() ? { featured: true } : {}),
+    page: this.currentPage(),
+    page_size: this.pageSize,
+  } as EventListFilters,
+  nonce: this.retryNonce(),
+}));
 
   private loadCategories(): void {
     this.organizerService.getEventCategory().subscribe({
@@ -241,34 +247,63 @@ export class Explore {
     });
   }
 
-  private listenForEventRequests(): void {
-    toObservable(this.eventsRequest)
-      .pipe(
-        debounceTime(300),
-        distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
-        tap(() => {
-          this.isLoading.set(true);
-          this.eventsError.set('');
-        }),
-        switchMap(({ filters }) =>
-          this.exploreService.getEvents(filters).pipe(
-            catchError((error) => {
-              console.error('GET EVENTS ERROR:', error);
-              this.eventsError.set(
-                'We could not load events right now. Please try again.',
-              );
-              return of<EventListItem[]>([]);
-            }),
-          ),
+private listenForEventRequests(): void {
+  toObservable(this.eventsRequest)
+    .pipe(
+      debounceTime(300),
+      distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+      tap(() => {
+        this.isLoading.set(true);
+        this.eventsError.set('');
+      }),
+      switchMap(({ filters }) =>
+        this.exploreService.getEvents(filters).pipe(
+          catchError((error) => {
+            console.error('GET EVENTS ERROR:', error);
+
+            this.eventsError.set(
+              'We could not load events right now. Please try again.',
+            );
+
+            return of<EventListResponse>({
+              items: [],
+              total: 0,
+              page: filters.page ?? 1,
+              page_size: filters.page_size ?? this.pageSize,
+              total_pages: 0,
+            });
+          }),
         ),
-        takeUntilDestroyed(),
-      )
-      .subscribe((events) => {
-        this.events.set(events);
-        this.isLoading.set(false);
-        this.loadStartingPrices(events);
-      });
-  }
+      ),
+      takeUntilDestroyed(),
+    )
+    .subscribe((response) => {
+      const page = response.page;
+
+      if (page === 1) {
+        this.events.set(response.items);
+      } else {
+        this.events.update((current) => {
+          const existingIds = new Set(current.map((event) => event.uuid));
+
+          return [
+            ...current,
+            ...response.items.filter(
+              (event) => !existingIds.has(event.uuid),
+            ),
+          ];
+        });
+      }
+
+      this.totalEvents.set(response.total);
+      this.totalPages.set(response.total_pages);
+      this.isLoading.set(false);
+
+      this.loadStartingPrices(response.items);
+    });
+}
+
+
 
   // Was: loadMyBookedEvents. Now reads the cart so "Queued, view" works.
   private loadMyQueue(): void {
@@ -500,9 +535,11 @@ export class Explore {
       : null;
   }
 
-  loadMore(): void {
-    this.visibleCount.update((count) => count + this.pageSize);
+loadMore(): void {
+  if (this.hasMore() && !this.isLoading()) {
+    this.currentPage.update((page) => page + 1);
   }
+}
 
   retry(): void {
     this.retryNonce.update((n) => n + 1);

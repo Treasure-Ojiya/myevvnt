@@ -37,6 +37,8 @@ import {
   GetStaffTokenResponse,
   ValidateStaffAcceptTokenResponse,
   UndoCheckInResponse,
+  PayoutResponse,
+  PayoutRequest
 } from '../../../app-model/model';
 
 @Injectable({
@@ -353,4 +355,13 @@ export class OrganizerService {
       {},
     );
   }
+
+  requestPayout(body: PayoutRequest): Observable<PayoutResponse> {
+  return this.http.post<PayoutResponse>(`${this.baseUrl}/organizer/payouts`, body);
+}
+
+// The organizer's own payout requests. 200.
+getPayouts(): Observable<PayoutResponse[]> {
+  return this.http.get<PayoutResponse[]>(`${this.baseUrl}/organizer/payouts`);
+}
 }

@@ -39,8 +39,13 @@ export class Authentication {
   registerForm = this.formBuilder.group({
     first_name: ['', Validators.required],
     last_name: ['', Validators.required],
-    phone: ['', Validators.required, Validators.pattern(/^\+?[0-9\s-]{7,15}$/)],
-    email: ['', [Validators.required, Validators.email]],
+phone: [
+  '',
+  [
+    Validators.required,
+    Validators.pattern(/^\+?[0-9\s-]{7,15}$/),
+  ],
+],    email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(6)]],
     account_type: ['individual' as AccountType, Validators.required],
     organization: [''],
@@ -235,4 +240,20 @@ export class Authentication {
       },
     });
   }
+
+  onPhoneInput(event: Event): void {
+  const input = event.target as HTMLInputElement;
+
+  // Allow only digits, an optional leading +, spaces and hyphens.
+  let value = input.value.replace(/[^\d+\s-]/g, '');
+
+  // Allow + only at the beginning.
+  value = value.replace(/\+/g, '');
+  if (input.value.startsWith('+')) {
+    value = '+' + value;
+  }
+
+  input.value = value;
+  this.registerForm.controls.phone.setValue(value);
+}
 }

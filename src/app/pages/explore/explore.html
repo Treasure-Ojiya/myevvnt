@@ -233,8 +233,8 @@
             @if (isLoading()) {
               Searching events
             } @else {
-              <strong class="text-ink">{{ resultCount() }}</strong>
-              {{ resultCount() === 1 ? "event" : "events" }}
+              <strong class="text-ink">{{ totalEvents() }}</strong>
+{{ totalEvents() === 1 ? "event" : "events" }}
             }
           </p>
 
@@ -310,7 +310,7 @@
                 </div>
               }
             </div>
-          } @else if (resultCount() === 0) {
+          } @else if (resultCount() === 0 && !hasMore()) {
             <section
               class="bg-white rounded-2xl border border-dashed border-gray-300 px-6 py-16 text-center"
             >
@@ -460,20 +460,22 @@
               }
             </ul>
 
-            @if (hasMore()) {
-              <div class="mt-10 flex flex-col items-center gap-2">
-                <button
-                  type="button"
-                  (click)="loadMore()"
-                  class="rounded-full border border-brand px-6 py-2.5 text-sm font-semibold text-ink hover:bg-brand-dark hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand transition-colors cursor-pointer"
-                >
-                  Load more events
-                </button>
-                <p class="text-sm text-gray-500">
-                  Showing {{ shownEvents().length }} of {{ resultCount() }}
-                </p>
-              </div>
-            }
+@if (hasMore()) {
+  <div class="mt-10 flex flex-col items-center gap-2">
+    <button
+      type="button"
+      (click)="loadMore()"
+      [disabled]="isLoading()"
+      class="rounded-full border border-brand px-6 py-2.5 text-sm font-semibold text-ink hover:bg-brand-dark hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+    >
+      {{ isLoading() ? "Loading events..." : "Load more events" }}
+    </button>
+
+    <p class="text-sm text-gray-500">
+      Showing {{ events().length }} of {{ totalEvents() }}
+    </p>
+  </div>
+}
           }
         </div>
       </main>
