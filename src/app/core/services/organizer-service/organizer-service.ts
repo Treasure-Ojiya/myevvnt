@@ -9,6 +9,8 @@ import {
   EventCategories,
   CreateCategory,
   EventListItem,
+  EventListResponse,
+  EventListFilters,
   UpdateEventModel,
   UpdateTicketTypeModel,
   BookedEventOrderId,
@@ -38,7 +40,7 @@ import {
   ValidateStaffAcceptTokenResponse,
   UndoCheckInResponse,
   PayoutResponse,
-  PayoutRequest
+  PayoutRequest,
 } from '../../../app-model/model';
 
 @Injectable({
@@ -69,8 +71,18 @@ export class OrganizerService {
       formData,
     );
   }
-  getMyEvents(): Observable<EventListItem[]> {
-    return this.http.get<EventListItem[]>(`${this.baseUrl}/events/me`);
+  getMyEvents(filters: EventListFilters = {}): Observable<EventListResponse> {
+    let params = new HttpParams();
+
+    if (filters.search) params = params.set('search', filters.search);
+
+    params = params
+      .set('page', String(filters.page ?? 1))
+      .set('page_size', String(filters.page_size ?? 12));
+
+    return this.http.get<EventListResponse>(`${this.baseUrl}/events/me`, {
+      params,
+    });
   }
 
   updateEvent(
@@ -179,8 +191,6 @@ export class OrganizerService {
   updatePassword(request: UpdatePasswordRequest): Observable<unknown> {
     return this.http.post<unknown>(`${this.baseUrl}/auth/me/password`, request);
   }
-
-  // TODO: the two bank paths below are guesses. Match them to your Swagger.
 
   // Banks for the dropdown: show the name, submit the code.
   getBanks(): Observable<BankItem[]> {
@@ -357,11 +367,14 @@ export class OrganizerService {
   }
 
   requestPayout(body: PayoutRequest): Observable<PayoutResponse> {
-  return this.http.post<PayoutResponse>(`${this.baseUrl}/organizer/payouts`, body);
-}
+    return this.http.post<PayoutResponse>(
+      `${this.baseUrl}/organizer/payouts`,
+      body,
+    );
+  }
 
-// The organizer's own payout requests. 200.
-getPayouts(): Observable<PayoutResponse[]> {
-  return this.http.get<PayoutResponse[]>(`${this.baseUrl}/organizer/payouts`);
-}
+  // The organizer's own payout requests. 200.
+  getPayouts(): Observable<PayoutResponse[]> {
+    return this.http.get<PayoutResponse[]>(`${this.baseUrl}/organizer/payouts`);
+  }
 }

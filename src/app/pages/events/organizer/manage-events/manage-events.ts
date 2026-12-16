@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, NgClass, NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
-import { filter } from 'rxjs';
+import { filter, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { EventListItem } from '../../../../app-model/model';
 import { OrganizerService } from '../../../../core/services/organizer-service/organizer-service';
@@ -182,17 +182,36 @@ export class ManageEvents {
     this.isLoading.set(true);
     this.loadError.set('');
 
-    this.organizerService.getMyEvents().subscribe({
-      next: (events) => {
-        this.events.set(events);
-        this.isLoading.set(false);
-      },
-      error: (error) => {
-        console.error('Failed to load events:', error);
-        this.loadError.set('We could not load your events. Please try again.');
-        this.isLoading.set(false);
-      },
-    });
+    // The API pages the list: get page 1, then the remaining pages, so the
+    // search, status chips and paging below keep working on the full list.
+    this.organizerService
+      .getMyEvents({ page: 1 })
+      .pipe(
+        switchMap((first) => {
+          const rest = Array.from(
+            { length: Math.max(0, first.total_pages - 1) },
+            (_, i) => this.organizerService.getMyEvents({ page: i + 2 }),
+          );
+
+          return rest.length
+            ? forkJoin(rest).pipe(map((pages) => [first, ...pages]))
+            : of([first]);
+        }),
+        map((pages) => pages.flatMap((p) => p.items)),
+      )
+      .subscribe({
+        next: (events) => {
+          this.events.set(events);
+          this.isLoading.set(false);
+        },
+        error: (error) => {
+          console.error('Failed to load events:', error);
+          this.loadError.set(
+            'We could not load your events. Please try again.',
+          );
+          this.isLoading.set(false);
+        },
+      });
   }
 
   retry(): void {
