@@ -29,6 +29,8 @@ import { ToastService } from '../../../../core/services/toast-service/toast-serv
 
 type ManageView = 'details' | 'orders' | 'attendees' | 'checkin' | 'edit';
 
+type CheckInTab = 'scan' | 'checked_in' | 'guests' | 'staff';
+
 const VIEWS: ManageView[] = [
   'details',
   'orders',
@@ -215,6 +217,15 @@ export class ManagingEvent implements OnInit {
 
   checkInError = signal('');
   checkInStatsError = signal('');
+
+  // Sub-tabs inside the Check-in tab.
+  readonly checkInTabs: { id: CheckInTab; label: string }[] = [
+    { id: 'scan', label: 'Scan' },
+    { id: 'checked_in', label: 'Checked in' },
+    { id: 'guests', label: 'Guests' },
+    { id: 'staff', label: 'Staff' },
+  ];
+  checkInTab = signal<CheckInTab>('scan');
 
   checkInSearch = signal('');
   checkInStatus = signal<'' | 'checked_in' | 'not_checked_in'>('');
@@ -529,6 +540,31 @@ export class ManagingEvent implements OnInit {
     this.checkInStatus.set(value);
     this.checkInOffset.set(0);
     this.loadCheckInGuests();
+  }
+
+  setCheckInTab(tab: CheckInTab): void {
+    if (this.checkInTab() === tab) {
+      return;
+    }
+
+    this.checkInTab.set(tab);
+
+    // The Checked in and Guests tabs share one list; the tab picks the filter.
+    if (tab === 'checked_in') {
+      this.setCheckInStatus('checked_in');
+    } else if (tab === 'guests' && this.checkInStatus() === 'checked_in') {
+      this.setCheckInStatus('');
+    }
+  }
+
+  // Number shown on a sub-tab (bookings / people), or null for none.
+  checkInTabCount(tab: CheckInTab): number | null {
+    const stats = this.checkInStats();
+
+    if (tab === 'checked_in') return stats ? stats.orders_checked_in : null;
+    if (tab === 'guests') return stats ? stats.orders_total : null;
+    if (tab === 'staff') return this.acceptedStaff().length;
+    return null;
   }
 
   changeCheckInPage(direction: -1 | 1): void {
